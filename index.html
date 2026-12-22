@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Vraze</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vraze">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  /* Black & white. Light is the main look; dark is the alternative.
+     Quiet by design: no blur, glow or looping animation, so it stays light on the Mac. */
+  :root, [data-theme=light] {
+    --bg: #ffffff; --side: #f7f7f6; --panel: #ffffff; --soft: #f3f3f2; --soft-2: #ebebea;
+    --line: #e7e7e5; --line-2: #d8d8d6; --text: #141414; --dim: #6b6b69; --faint: #a3a3a0;
+    --ink: #141414; --on-ink: #ffffff; --you: #f3f3f2; --focus: rgba(20, 20, 20, .08);
+  }
+  [data-theme=dark] {
+    --bg: #0e0e0e; --side: #141414; --panel: #161616; --soft: #1d1d1d; --soft-2: #262626;
+    --line: #262626; --line-2: #333333; --text: #f2f2f0; --dim: #9a9a97; --faint: #5e5e5c;
+    --ink: #f2f2f0; --on-ink: #0e0e0e; --you: #1f1f1f; --focus: rgba(255, 255, 255, .1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  .serif { font-family: ui-serif, "New York", Georgia, serif; font-weight: 400; letter-spacing: -.01em; }
+  ::selection { background: var(--ink); color: var(--on-ink); }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 8px; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+
+  /* ---------- sidebar ---------- */
+  nav { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 10px; }
+  .side-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 18px; }
+  .wordmark { font-size: 22px; }
+  .icon-btn { background: none; border: 0; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    color: var(--dim); cursor: pointer; }
+  .icon-btn:hover { background: var(--soft-2); color: var(--text); }
+  .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--dim); font-size: 14px; }
+  .nav-item:hover { background: var(--soft-2); color: var(--text); }
+  .nav-item.active { background: var(--soft-2); color: var(--text); font-weight: 500; }
+  .nav-item .count { margin-left: auto; font-size: 12px; color: var(--faint); }
+  .recent { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 6px; }
+  .chat-item { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; text-align: left;
+    padding: 6px 10px; border-radius: 8px; cursor: pointer; color: var(--dim); font-size: 13px; }
+  .chat-item span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-item:hover { background: var(--soft-2); color: var(--text); }
+  .chat-item.active { background: var(--soft-2); color: var(--text); }
+  .trusted-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip.trusted { cursor: default; display: inline-flex; align-items: center; gap: 6px; }
+  .chip.trusted .x { cursor: pointer; color: var(--faint); font-weight: 400; } .chip.trusted .x:hover { color: var(--text); }
+  .chat-item .x { opacity: 0; color: var(--faint); font-size: 15px; line-height: 1; padding: 0 2px; }
+  .chat-item:hover .x { opacity: 1; } .chat-item .x:hover { color: var(--text); }
+  .group { font-size: 12px; color: var(--faint); padding: 18px 10px 6px; }
+  .spacer, .grow { flex: 1; }
+  .status { padding: 10px; font-size: 12px; color: var(--dim); line-height: 1.5; border-top: 1px solid var(--line); margin-top: 8px; }
+  .status b { color: var(--text); font-weight: 500; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; background: var(--faint); vertical-align: 1px; }
+  .dot.ok { background: var(--text); }
+  .dot.bad { background: transparent; border: 1.5px solid var(--dim); }
+
+  /* ---------- main ---------- */
+  main { position: relative; display: flex; flex-direction: column; min-height: 0; }
+  .view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .view.show { display: flex; }
+  .col { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 28px; }
+
+  #log { flex: 1; overflow-y: auto; padding: 36px 0 12px; }
+  .msg { margin: 0 0 22px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.you { margin-left: auto; width: fit-content; max-width: 80%; background: var(--you); padding: 10px 16px; border-radius: 18px; position: relative; }
+  .msg.you .del-msg { position: absolute; left: -30px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px;
+    border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 14px; line-height: 18px;
+    padding: 0; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  .msg.you:hover .del-msg { opacity: 1; }
+  .msg.you .del-msg:hover { color: var(--text); border-color: var(--text); }
+  @media (hover: none) { .msg.you .del-msg { opacity: .6; } }
+  .msg a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+  .msg a:hover { text-decoration-color: var(--text); }
+  .msg code { font: 13px ui-monospace, "SF Mono", Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+  .msg.err { color: var(--dim); border-left: 2px solid var(--line-2); padding-left: 14px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 16px; }
+  .step { font-size: 12px; color: var(--dim); background: var(--soft); padding: 3px 10px; border-radius: 99px; }
+  .working { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 13px; color: var(--dim); }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--text);
+    animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  /* welcome */
+  .welcome { padding-top: 14vh; }
+  .welcome h1 { font-size: 38px; line-height: 1.2; margin: 0 0 10px; }
+  .welcome p { color: var(--dim); margin: 0 0 28px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--bg); border: 1px solid var(--line-2); border-radius: 99px; padding: 7px 14px; font-size: 13px;
+    color: var(--text); cursor: pointer; }
+  .chip:hover { background: var(--soft); }
+
+  /* banners */
+  .banner { display: none; align-items: center; gap: 12px; padding: 10px 14px; margin: 0 0 10px; border: 1px solid var(--line);
+    border-radius: 12px; font-size: 13px; color: var(--dim); background: var(--panel); }
+  .banner.show { display: flex; }
+  .banner b { color: var(--text); font-weight: 500; }
+  .banner .grow { flex: 1; }
+
+  /* composer */
+  .composer { padding: 10px 0 22px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; } .files:not(:empty) { padding-bottom: 8px; }
+  .files .file { display: flex; align-items: center; gap: 8px; max-width: 240px; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 5px 6px 5px 10px; font-size: 13px; }
+  .files .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .files .file img { width: 26px; height: 26px; object-fit: cover; border-radius: 5px; margin-left: -4px; }
+  .files .file.wait { opacity: .5; }
+  .files .file button { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; }
+  .box.drop { border-color: var(--text); }
+  .box { background: var(--panel); border: 1px solid var(--line-2); border-radius: 20px; padding: 12px 12px 10px 18px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04); }
+  .box:focus-within { border-color: var(--faint); box-shadow: 0 0 0 4px var(--focus); }
+  textarea { width: 100%; resize: none; background: none; color: var(--text); border: 0; padding: 2px 0 8px; font: inherit;
+    min-height: 26px; max-height: 200px; outline: none; }
+  textarea::placeholder { color: var(--faint); }
+  .tools { display: flex; align-items: center; gap: 4px; }
+  .tools .grow { flex: 1; }
+  .tool-btn { display: flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--dim); height: 32px;
+    padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .tool-btn:hover { background: var(--soft); color: var(--text); }
+  .tool-btn.on { background: var(--ink); color: var(--on-ink); }
+  .send { width: 34px; height: 34px; border-radius: 10px; border: 0; background: var(--ink); color: var(--on-ink);
+    display: grid; place-items: center; cursor: pointer; }
+  .send:disabled { opacity: .25; cursor: default; }
+  .send.stop svg { stroke-width: 0; fill: currentColor; }
+  .footnote { text-align: center; font-size: 12px; color: var(--faint); margin-top: 8px; }
+
+  /* voice */
+  .voicebar { display: none; align-items: center; gap: 14px; margin-bottom: 10px; padding: 10px 14px; border-radius: 14px;
+    background: var(--soft); }
+  .voicebar.show { display: flex; }
+  .wave { display: flex; gap: 3px; align-items: center; height: 24px; flex: 1; }
+  .wave i { width: 3px; border-radius: 2px; background: var(--text); height: 3px; opacity: .85; }
+  .voicebar .label { font-size: 13px; color: var(--dim); min-width: 110px; }
+
+  /* tasks */
+  .task { border-bottom: 1px solid var(--line); padding: 16px 2px; }
+  .task-head { display: flex; align-items: baseline; gap: 12px; }
+  .task-title { flex: 1; font-weight: 500; font-size: 14px; }
+  .task-status { font-size: 12px; color: var(--dim); }
+  .task-status.running::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px;
+    border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--text); animation: spin .8s linear infinite; vertical-align: -1px; }
+  .task-steps { font-size: 12px; color: var(--faint); margin-top: 4px; }
+  .task-result { margin-top: 10px; font-size: 14px; white-space: pre-wrap; color: var(--text); }
+  .task-result.collapsed { max-height: 4.8em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); cursor: pointer; }
+
+  /* your day */
+  .day-allday { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+  .day-allday span { font-size: 12.5px; background: var(--soft); border-radius: 99px; padding: 4px 12px; color: var(--text); }
+  .day-ev { display: grid; grid-template-columns: 158px 1fr; gap: 16px; padding: 14px 2px; border-bottom: 1px solid var(--line); }
+  .day-ev:first-of-type { border-top: 1px solid var(--line); }
+  .day-ev .when { white-space: nowrap; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 1px; }
+  .day-ev .what { font-size: 15px; font-weight: 500; }
+  .day-ev .where { font-size: 13px; color: var(--dim); margin-top: 2px; }
+  .day-ev.past { opacity: .45; }
+  .day-ev.now { background: var(--soft); border-radius: 10px; border-color: transparent; padding-left: 12px; padding-right: 12px; }
+  .day-ev .tag { display: inline-block; font-size: 11px; font-weight: 500; background: var(--ink); color: var(--on-ink);
+    border-radius: 99px; padding: 1px 8px; margin-left: 8px; vertical-align: 2px; }
+  .day-nowline { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text); margin: 6px 0; }
+  .day-nowline::after { content: ""; flex: 1; height: 1px; background: var(--text); }
+  .day-empty { padding: 40px 0; color: var(--dim); }
+  .day-empty .big { font-size: 22px; color: var(--text); margin-bottom: 6px; }
+
+  #mBody { white-space: pre-line; }
+
+  /* save feedback */
+  .btn.saved { background: var(--ink); color: var(--on-ink); }
+  .btn.ghost.saved { background: var(--soft-2); color: var(--text); }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(8px); z-index: 60;
+    background: var(--ink); color: var(--on-ink); font-size: 13px; padding: 8px 16px; border-radius: 99px;
+    opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+
+  /* connections */
+  h2.ch { font-size: 15px; font-weight: 500; margin: 30px 0 12px; display: flex; align-items: baseline; gap: 10px; }
+  h2.ch small { font-size: 12.5px; color: var(--faint); font-weight: 400; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px 12px; display: flex; flex-direction: column;
+    gap: 5px; background: var(--panel); min-height: 128px; }
+  .card.on { border-color: var(--line-2); }
+  .card.wide { min-height: 0; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h3 { margin: 0; font-size: 14px; font-weight: 500; }
+  .card p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); flex: 1; }
+  .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--dim); }
+  .card .cat { font-size: 11px; color: var(--faint); }
+  .try { font-size: 12px; color: var(--dim); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2);
+    text-underline-offset: 3px; }
+  .try:hover { color: var(--text); text-decoration-color: var(--text); }
+  .btn.sm { padding: 5px 12px; font-size: 12.5px; border-radius: 8px; }
+  .card .busy { display: inline-flex; align-items: center; gap: 6px; }
+  .msg.vraze .fb { margin-top: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; font-size: 12.5px; color: var(--dim); }
+  .msg.vraze:hover .fb, .msg.vraze.latest .fb { opacity: 1; }
+  .msg.vraze .fb button { border: 1px solid var(--line); background: none; border-radius: 8px; padding: 2px 7px; cursor: pointer; font-size: 13px; }
+  .msg.vraze .fb button:hover { background: var(--soft); }
+  .learn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 12px; }
+  .learn-grid div { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .learn-grid b { display: block; font-size: 20px; font-weight: 600; }
+  .learn-grid span { color: var(--dim); font-size: 12.5px; }
+  .learn-tools { font-size: 13px; color: var(--dim); line-height: 1.7; }
+  .suggest-row { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 16px; }
+  .suggest-row .chip { font-size: 13px; padding: 5px 11px; }
+  .undo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -6px 0 14px;
+    padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); max-width: 520px; }
+  .day-rem { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .day-rem .rem-dot { display: inline-block; box-sizing: border-box; width: 13px; height: 13px; min-width: 13px; padding: 0; margin: 0;
+    border: 1.5px solid var(--dim); border-radius: 50%; flex: 0 0 13px; align-self: center; }
+  .day-rem .t { flex: 1; } .day-rem .meta { color: var(--dim); font-size: 13px; }
+  .day-rem.overdue .meta { color: var(--text); font-weight: 600; }
+  .day-rem .src { color: var(--faint); font-size: 12.5px; }
+  .day-rem .rem-check { cursor: pointer; background: none; width: 16px; height: 16px; min-width: 16px; flex-basis: 16px; transition: background .15s, border-color .15s; }
+  .day-rem .rem-check:hover { border-color: var(--text); background: var(--soft); }
+  .day-rem.done { opacity: .45; } .day-rem.done .t { text-decoration: line-through; }
+  .day-rem.done .rem-check { background: var(--text); border-color: var(--text); }
+  .day-rem .rem-dot.mail { border-radius: 3px; }
+  .day-rem .t b { font-weight: 600; }
+  .health { display: flex; flex-direction: column; }
+  .health .hrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .health .hrow:last-child { border-bottom: 0; }
+  .health .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .health .ok .dot { background: var(--text); }
+  .health .name { font-weight: 500; min-width: 0; flex: 1; }
+  .health .detail { color: var(--dim); font-size: 13px; text-align: right; }
+  .games h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 600; margin: 28px 0 8px; }
+  .games .game { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .games .game .who { font-weight: 500; } .games .game .what { color: var(--dim); font-size: 13.5px; margin-top: 3px; }
+  .games .tag { margin-left: 8px; }
+  .card .signin-help { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); line-height: 1.45; }
+  .card .signin-help .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .card .busy .spinner { width: 11px; height: 11px; }
+
+  /* modal (phone pairing + approvals) */
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; align-items: flex-end; justify-content: center; }
+  .modal.show { display: flex; }
+  .sheet { background: var(--bg); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 24px 22px calc(22px + env(safe-area-inset-bottom)); }
+  .sheet h2 { margin: 0 0 8px; font-size: 22px; }
+  .sheet p { color: var(--dim); margin: 0 0 16px; font-size: 14px; white-space: pre-wrap; max-height: 40vh; overflow: auto; }
+  .sheet .row { margin-top: 14px; } .sheet .row .btn { flex: 1; padding: 12px; }
+  .mobile-top { display: none; }
+  .qr { width: 168px; height: 168px; border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: #fff; }
+  .phone-steps { margin: 0; padding-left: 18px; color: var(--dim); font-size: 13px; line-height: 1.7; }
+  .away { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .away-head { display: flex; align-items: center; justify-content: space-between; }
+  .pill-dot { font-size: 12px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+  .pill-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+  .pill-dot.on { color: var(--text); } .pill-dot.on::before { background: var(--text); }
+  .code-sm { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; color: var(--text); }
+  .code { font: 600 20px ui-monospace, Menlo, monospace; letter-spacing: .12em; }
+
+  /* pages */
+  .page { overflow-y: auto; padding: 44px 0 60px; }
+  .page h1 { font-size: 30px; margin: 0 0 6px; }
+  .sub { color: var(--dim); margin: 0 0 28px; font-size: 14px; }
+  #view-settings .section { background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    padding: 22px 24px; margin: 0 0 14px; display: grid; grid-template-columns: 190px 1fr; gap: 24px;
+    scroll-margin-top: 70px; transition: border-color .2s, box-shadow .2s; }
+  #view-settings .section:hover { border-color: var(--line-2); }
+  #view-settings .section > * { min-width: 0; }
+  #view-settings .col { min-width: 0; max-width: 100%; }
+  .set-nav { max-width: 100%; contain: inline-size; }
+  #view-settings, #view-settings .page { min-width: 0; }
+  .health .hrow .detail { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #view-settings .section.flash { border-color: var(--text); box-shadow: 0 0 0 3px var(--soft-2); }
+  .section { border-top: 1px solid var(--line); padding: 22px 0; display: grid; grid-template-columns: 200px 1fr; gap: 24px; }
+  .section h2 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .section h2 small { display: block; font-weight: 400; color: var(--dim); font-size: 13px; margin-top: 4px; line-height: 1.45; }
+  #view-settings .section .toggle { padding: 6px 0; }
+  .set-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 12px;
+    margin: 6px 0 12px; background: linear-gradient(var(--bg) 82%, transparent); scrollbar-width: none; }
+  .set-nav::-webkit-scrollbar { display: none; }
+  .set-nav button { flex: none; border: 1px solid var(--line); background: var(--bg); color: var(--dim);
+    border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .set-nav button:hover { color: var(--text); border-color: var(--line-2); }
+  .set-nav button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .health-sum { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .health-sum .big-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+  .health-sum.warn .big-dot { background: transparent; border: 2px solid var(--text); }
+  .health-more { margin-top: 8px; }
+  .health .hrow.hidden-ok { display: none; }
+  .health.all .hrow.hidden-ok { display: flex; }
+  label.f { display: block; color: var(--dim); font-size: 13px; margin: 14px 0 6px; }
+  label.f:first-child { margin-top: 0; }
+  input[type=text], input[type=password], select { width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; outline: none; }
+  input:focus, select:focus { border-color: var(--faint); box-shadow: 0 0 0 4px var(--focus); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > input:not([type=checkbox]):not([type=range]), .row > select { flex: 1; }
+  .btn { background: var(--ink); color: var(--on-ink); border: 0; border-radius: 10px; padding: 9px 16px; font-size: 14px;
+    font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .btn:hover { opacity: .88; }
+  .btn.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--line-2); }
+  .btn.ghost:hover { background: var(--soft); opacity: 1; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg label { padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--dim); }
+  .seg input { display: none; }
+  .seg label.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  [data-theme=dark] .seg label.on { background: var(--soft-2); }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 8px; line-height: 1.5; }
+  .hint code { font: 12.5px ui-monospace, Menlo, monospace; color: var(--text); }
+  .state { font-size: 13px; color: var(--dim); }
+  .state.good::before { content: "●  "; color: var(--text); }
+  .state.bad::before { content: "○  "; }
+  .toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 14px; margin: 0; color: var(--text); }
+  .toggle input { display: none; }
+  .toggle i { width: 36px; height: 21px; border-radius: 99px; background: var(--line-2); position: relative; flex: none; transition: background .15s; }
+  .toggle i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .toggle input:checked + i { background: var(--ink); }
+  [data-theme=dark] .toggle input:checked + i::after { background: #0e0e0e; }
+  .toggle input:checked + i::after { left: 18px; }
+  .perm { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .perm .grow { flex: 1; }
+  .perm b { font-weight: 500; font-size: 14px; display: block; }
+
+  .search { position: relative; margin-bottom: 8px; } .search input { padding-left: 36px; }
+  .search svg { position: absolute; left: 12px; top: 11px; width: 16px; height: 16px; color: var(--faint); }
+  .mem { display: flex; gap: 14px; align-items: baseline; padding: 13px 2px; border-bottom: 1px solid var(--line); }
+  .mem .kind { font-size: 12px; color: var(--faint); width: 82px; flex: none; }
+  .mem .text { flex: 1; font-size: 14px; }
+  .mem .text[contenteditable=true] { outline: 1px solid var(--line-2); border-radius: 6px; padding: 2px 6px; }
+  .mem .actions { visibility: hidden; display: flex; gap: 10px; }
+  .mem:hover .actions { visibility: visible; }
+  .mem .actions button { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 13px; padding: 0; }
+  .mem .actions button:hover { color: var(--text); text-decoration: underline; }
+  .stats { display: flex; gap: 28px; margin: 0 0 22px; }
+  .stats b { display: block; font-size: 26px; font-weight: 400; } .stats span { font-size: 12px; color: var(--dim); }
+  /* ---------- iPhone ---------- */
+  body.phone .mac-only, body.phone [data-conn], body.phone [data-disc], body.phone #vbOpen, body.phone #vbClose,
+  body.phone #addCustom { display: none !important; }
+  @media (max-width: 720px) {
+    .recent, #recentHead { display: none !important; }
+    nav .nav-item { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; font-size: 10.5px !important; }
+    .day-ev { grid-template-columns: 1fr; gap: 2px; }
+    .app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: 100dvh; }
+    nav { order: 2; flex-direction: row; justify-content: space-around; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+      border-right: 0; border-top: 1px solid var(--line); }
+    nav .side-top, nav .group, nav #onboard, nav .spacer, nav .status { display: none; }
+    .nav-item { flex-direction: column; gap: 2px; width: auto; font-size: 11px; padding: 6px 12px; }
+    .nav-item.active { background: none; }
+    .nav-item .count { display: none; }
+    main { order: 1; min-height: 0; }
+    .mobile-top { display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid var(--line); }
+    .mobile-top .wordmark { font-size: 21px; }
+    .col { padding: 0 16px; }
+    #log { padding-top: 20px; }
+    .welcome { padding-top: 5vh; } .welcome h1 { font-size: 30px; }
+    .page { padding-top: 24px; } .page h1 { font-size: 26px; }
+    .section { grid-template-columns: 1fr; gap: 10px; }
+    #view-settings .section { grid-template-columns: 1fr; gap: 12px; padding: 18px; border-radius: 16px; }
+    .health .hrow { display: grid; grid-template-columns: 8px 1fr auto; column-gap: 10px; row-gap: 2px; }
+    .health .hrow .dot { grid-row: 1 / span 2; align-self: center; }
+    .health .hrow .name { grid-column: 2; }
+    .health .hrow .detail { grid-column: 2; grid-row: 2; text-align: left; white-space: normal; }
+    .health .hrow .btn { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+    textarea, input[type=text], input[type=password], select { font-size: 16px; }
+    .composer { padding-bottom: 10px; } .footnote { display: none; }
+    .msg.you { max-width: 88%; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-mem" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-hello" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
+  <symbol id="i-bg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+</svg>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal"><div class="sheet">
+  <h2 class="serif" id="mTitle"></h2><p id="mBody"></p>
+  <input type="text" id="mInput" style="display:none;text-transform:uppercase;letter-spacing:.1em" autocomplete="off" autocapitalize="characters">
+  <div id="mFields"></div>
+  <button class="btn ghost" id="mExtra" style="display:none;width:100%;margin-top:14px"></button>
+  <div class="row"><button class="btn ghost" id="mNo">Cancel</button><button class="btn" id="mYes">OK</button></div>
+</div></div>
+
+<div class="app">
+  <nav>
+    <div class="side-top">
+      <span class="wordmark serif">Vraze</span>
+      <button class="icon-btn" id="newChat" title="New chat"><svg class="i"><use href="#i-new"/></svg></button>
+    </div>
+    <button class="nav-item active" data-view="chat"><svg class="i"><use href="#i-chat"/></svg>Chat</button>
+    <button class="nav-item" data-view="today"><svg class="i"><use href="#i-day"/></svg>Your day<span class="count" id="dayCount"></span></button>
+    <button class="nav-item" data-view="tasks"><svg class="i"><use href="#i-tasks"/></svg>Tasks<span class="count" id="taskCount"></span></button>
+    <button class="nav-item" data-view="memories"><svg class="i"><use href="#i-mem"/></svg>Memory<span class="count" id="memCount"></span></button>
+    <button class="nav-item" data-view="connections"><svg class="i"><use href="#i-plug"/></svg>Connections<span class="count" id="connCount"></span></button>
+    <button class="nav-item" data-view="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+    <div class="group">Get started</div>
+    <button class="nav-item" id="onboard"><svg class="i"><use href="#i-hello"/></svg><span id="onboardLabel">Get to know me</span></button>
+    <div class="group" id="recentHead" style="display:none">Recent</div>
+    <div class="recent" id="recent"></div>
+    <div class="status">
+      <div><span class="dot" id="sysDot"></span><b id="sysBrain">—</b></div>
+      <div id="sysDetail">—</div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- chat -->
+    <section class="view show" id="view-chat">
+      <div class="mobile-top"><span class="wordmark serif">Vraze</span>
+        <button class="icon-btn" id="newChatM" title="New chat"><svg class="i"><use href="#i-new"/></svg></button></div>
+      <div id="log"></div>
+      <div class="composer"><div class="col">
+        <div class="banner" id="onboardBanner"><span><b>Getting to know you.</b> Answer naturally, or type “skip”.</span>
+          <span class="grow"></span><button class="btn ghost" id="pauseOnboard">Pause</button></div>
+        <div class="banner" id="controlBanner"><span><b>Vraze is using your apps.</b> Watch, or take over any time.</span>
+          <span class="grow"></span><button class="btn" id="controlStop">Stop</button></div>
+        <div class="voicebar" id="voicebar"><span class="label" id="voiceLabel">Listening…</span><div class="wave" id="wave"></div>
+          <button class="btn ghost" id="voiceStop">Stop</button></div>
+        <div class="box">
+          <div class="files" id="files"></div>
+          <textarea id="input" rows="1" placeholder="Ask Vraze anything, or tell it what to do"></textarea>
+          <div class="tools">
+            <button class="tool-btn" id="attachBtn" title="Add a photo or file" aria-label="Add a photo or file"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.5 8.5a1.8 1.8 0 0 1-2.5-2.5l7.6-7.6"/></svg></button>
+            <input type="file" id="fileInput" multiple hidden accept="image/*,.pdf,.doc,.docx,.rtf,.txt,.md,.csv,.json,.ics">
+            <button class="tool-btn mac-only" id="mic" title="Say one thing"><svg class="i"><use href="#i-mic"/></svg></button>
+            <button class="tool-btn mac-only" id="talkBtn" title="Hands-free conversation"><svg class="i"><use href="#i-talk"/></svg>Talk</button>
+            <button class="tool-btn" id="bgBtn" title="Run as a background task and notify me when done"><svg class="i"><use href="#i-bg"/></svg>Background</button>
+            <span class="grow"></span>
+            <button class="send" id="send" title="Send"><svg class="i"><use href="#i-up"/></svg></button>
+          </div>
+        </div>
+        <div class="footnote">Vraze asks before anything that sends, buys or deletes.</div>
+      </div></div>
+    </section>
+
+    <!-- tasks -->
+    <section class="view" id="view-tasks">
+      <div class="page"><div class="col">
+        <h1 class="serif">Tasks</h1>
+        <p class="sub">Jobs Vraze works on in the background, one at a time. You'll get a notification when each one finishes.</p>
+        <div class="row" style="margin-bottom:8px"><input type="text" id="taskInput" placeholder="Give Vraze a job, e.g. “Find 3 well-reviewed ramen places near me and make a note”">
+          <button class="btn" id="taskAdd">Start</button></div>
+        <div class="row" style="gap:8px;margin-bottom:18px"><button class="chip" id="briefNow">Daily brief now</button>
+          <span class="grow"></span><button class="chip" id="taskClear">Clear finished</button></div>
+        <div id="taskList"></div>
+      </div></div>
+    </section>
+
+    <!-- memory -->
+    <section class="view" id="view-memories">
+      <div class="page"><div class="col">
+        <h1 class="serif">Memory</h1>
+        <p class="sub">What Vraze knows about you. Stored only on this Mac. Hover a line to edit or delete it.</p>
+        <div class="stats" id="stats"></div>
+        <div class="search"><svg class="i"><use href="#i-search"/></svg><input type="text" id="memSearch" placeholder="Search by meaning, e.g. “what colors do I like?”"></div>
+        <div id="memList"></div>
+      </div></div>
+    </section>
+
+    <!-- your day -->
+    <section class="view" id="view-today">
+      <div class="page"><div class="col">
+        <h1 class="serif">Your day</h1>
+        <p class="sub" id="dayDate"></p>
+        <div id="dayBody"></div>
+        <div id="dayGames"></div>
+        <div class="row" style="gap:8px;margin:22px 0 40px"><button class="chip" id="dayRefresh">Refresh</button>
+          <button class="chip" id="dayAsk">Plan my day with Vraze</button></div>
+      </div></div>
+    </section>
+
+    <!-- connections -->
+    <section class="view" id="view-connections">
+      <div class="page"><div class="col">
+        <h1 class="serif">Connections</h1>
+        <p class="sub">The apps, websites and services Vraze can use for you. It asks before anything that sends, buys, posts or deletes, and never types passwords or card numbers.</p>
+
+        <h2 class="ch">On your Mac <small>Ready to use, nothing to set up</small></h2>
+        <div class="cgrid" id="macGrid"></div>
+
+        <h2 class="ch">Websites <small>Any site, in Vraze's own browser</small></h2>
+        <div class="card wide" id="browserCard">
+          <div class="card-top"><h3>Vraze Browser</h3><span class="pill-dot" id="vbState"></span></div>
+          <p>A Chrome window Vraze can drive: shopping, bookings, forms, web apps. Sign in to the sites you want Vraze to use there once. You type your own passwords.</p>
+          <div class="foot"><span class="try" data-try="Go to amazon.com and find a good pair of wireless earbuds under $50">Try: “Find wireless earbuds under $50 on Amazon”</span>
+            <span><button class="btn ghost sm" id="vbClose" style="display:none">Close</button> <button class="btn sm" id="vbOpen">Open to sign in</button></span></div>
+        </div>
+
+        <h2 class="ch">Online services <small>Sign in once and Vraze can use them</small></h2>
+        <div class="cgrid" id="svcGrid"></div>
+        <button class="btn ghost" id="addCustom" style="margin-top:14px">Add another service (MCP address)</button>
+        <div class="hint" style="margin-bottom:40px">Signing in happens on the service's own page in your browser. Vraze only gets the access you approve there, and you can disconnect at any time.</div>
+      </div></div>
+    </section>
+
+    <!-- settings -->
+    <section class="view" id="view-settings">
+      <div class="page"><div class="col">
+        <h1 class="serif">Settings</h1>
+        <p class="sub">Everything runs on this Mac unless you choose otherwise.</p>
+        <nav class="set-nav" id="setNav"></nav>
+
+        <div class="section" id="secHealth" data-nav="Health"><h2>Vraze health<small>Everything Vraze needs, checked just now.</small></h2><div>
+          <div class="health-sum" id="healthSum"><span class="big-dot"></span><span>Checking…</span></div>
+          <div id="healthList" class="health"></div>
+          <button class="btn ghost sm health-more" id="healthMore" style="display:none">Show everything</button>
+        </div></div>
+
+        <div class="section" id="secProfile" data-nav="You"><h2>Profile</h2><div>
+          <label class="f">What should Vraze call you?</label>
+          <div class="row"><input type="text" id="userName" placeholder="Your name"><button class="btn" id="saveName">Save</button></div>
+          <label class="f">Vraze's personality</label>
+          <div class="seg" id="persona">
+            <label><input type="radio" name="persona" value="friendly">Friendly</label>
+            <label><input type="radio" name="persona" value="concise">Concise</label>
+            <label><input type="radio" name="persona" value="witty">Witty</label>
+            <label><input type="radio" name="persona" value="professional">Professional</label>
+          </div>
+          <label class="f">Your city</label>
+          <div class="row"><input type="text" id="homeCity" placeholder="e.g. Boston, MA"><button class="btn" id="saveCity">Save</button></div>
+          <div class="hint">Used for weather, nearby places and travel times when you don't say where.</div>
+          <label class="f">Teams you follow</label>
+          <div class="row"><input type="text" id="teams" placeholder="e.g. Chicago Bulls, Red Sox"><button class="btn" id="saveTeams">Save</button></div>
+          <div class="hint">Their games, scores and TV channels show on Your day.</div>
+          <label class="f">Appearance</label>
+          <div class="seg">
+            <label><input type="radio" name="theme" value="light">Light</label>
+            <label><input type="radio" name="theme" value="dark">Dark</label>
+          </div>
+        </div></div>
+
+        <div class="section" id="secBrain" data-nav="Brain"><h2>Brain<small id="brainStatus" class="state">Checking…</small></h2><div>
+          <div class="seg">
+            <label><input type="radio" name="brain" value="local">Local · free</label>
+            <label><input type="radio" name="brain" value="claude">Claude · cloud</label>
+          </div>
+          <div id="localOpts">
+            <label class="f">Model</label>
+            <select id="localModel">
+              <option value="mimo-v2.6:9b-q4_K_M">mimo-v2.6 9B — recommended, built for agents (6.6 GB)</option>
+              <option value="ornith-1.5:9b">ornith-1.5 9B — alternative (6.6 GB)</option>
+              <option value="qwen3.8:27b">qwen3.8 27B — smarter, much slower (18 GB)</option>
+            </select>
+            <div class="hint">Runs privately through Ollama. To add a model: <code id="pullCmd"></code></div>
+            <label class="toggle" style="margin-top:14px"><input type="checkbox" id="smartBrain"><i></i>Smart mode: Google Gemini thinks (free key below), local model as backup</label>
+            <div class="hint">Much smarter and faster than the local model alone. Your messages and tool results go to Google while it's on; free-tier data may be used by Google to improve its products. Needs the Gemini key in Settings.</div>
+          </div>
+          <div id="claudeOpts">
+            <label class="f">Anthropic API key <span class="state" id="keyState"></span></label>
+            <div class="row"><input type="password" id="anthropicKey" placeholder="sk-ant-…  (kept private on this Mac)"><button class="btn" id="saveKey">Save</button></div>
+            <div class="hint">Smartest option. Billed per use to your Claude Console account.</div>
+          </div>
+        </div></div>
+
+        <div class="section mac-only" id="secScreen" data-nav="Screen control"><h2>Screen control<small>Lets Vraze see and use your apps, including browsers, when you ask.</small></h2><div>
+          <div class="perm"><div class="grow"><b>Accessibility</b><span class="state" id="permAx"></span></div>
+            <button class="btn ghost" id="grantAx">Grant access</button></div>
+          <div class="perm"><div class="grow"><b>Screen Recording</b><span class="state" id="permScreen"></span></div>
+            <button class="btn ghost" id="grantScreen">Grant access</button></div>
+          <div class="hint">macOS asks you to switch Vraze on in System Settings. Vraze asks before its first action in each app and before anything that sends, buys, deletes or posts. It never types passwords or payment details.</div>
+          <label class="f">Apps Vraze can use</label>
+          <div class="row"><button class="btn ghost" id="grantApps">Allow access to apps</button>
+            <span class="hint" style="margin:0">macOS asks once for each app (Calendar, Mail, Notes…). Click OK on each.</span></div>
+          <div id="appAccess" class="trusted-wrap" style="margin-top:8px"></div>
+          <label class="f">Allowed without asking</label>
+          <div class="trusted-wrap" id="trustedList"></div>
+          <div class="hint">Vraze still always asks before anything that sends, buys, posts or deletes.</div>
+        </div></div>
+
+        <div class="section" id="secProactive" data-nav="Proactive"><h2>Proactive<small>Vraze works ahead for you.</small></h2><div>
+          <label class="toggle"><input type="checkbox" id="briefEnabled"><i></i>Daily brief: schedule, emails that need you, reminders</label>
+          <label class="f">Time</label>
+          <input type="text" id="briefTime" placeholder="08:00" style="width:120px">
+          <label class="f">Read-only when I'm away</label>
+          <div class="hint" style="margin-top:0">After <input type="text" id="awayMin" style="width:56px;padding:4px 8px"> minutes without keyboard or mouse use, Vraze only reads the screen. It never clicks or types while you're gone.</div>
+          <div class="hint">Shortcut: press <b>⌥ Space</b> anywhere to bring Vraze up.</div>
+        </div></div>
+
+        <div class="section" id="secTexts" data-nav="Texting"><h2>Texting<small>Use Vraze from anywhere by text — no app needed.</small></h2><div>
+          <label class="toggle"><input type="checkbox" id="textCommands"><i></i>Text commands: text yourself “Vraze …” and get the answer by text</label>
+          <label class="toggle"><input type="checkbox" id="awayTexts"><i></i>When I'm away from the Mac, text me finished tasks and alerts</label>
+          <div class="hint" id="awayHint">Vraze only reads your note-to-self conversation and only texts you. Your number: <b id="myHandle">…</b></div>
+          <button class="btn ghost" id="awayTest" style="margin-top:10px">Send me a test text</button>
+        </div></div>
+
+        <div class="section mac-only" id="secPhone" data-nav="Phone"><h2>Phone<small>Use Vraze from your iPhone's home screen, at home or away.</small></h2><div>
+          <label class="toggle"><input type="checkbox" id="phoneOn"><i></i>Use Vraze on my iPhone</label>
+          <div id="phoneBox" style="display:none;margin-top:16px">
+            <div class="row" style="align-items:flex-start;gap:20px">
+              <img class="qr" id="phoneQr" alt="QR code">
+              <div>
+                <ol class="phone-steps">
+                  <li>Point your iPhone camera at the code and open the link in <b>Safari</b>.</li>
+                  <li>Tap <b>Share</b> → <b>Add to Home Screen</b>.</li>
+                  <li>Open Vraze from your home screen and enter the pairing code.</li>
+                </ol>
+                <div style="margin-top:12px"><span class="state">Pairing code</span><div class="code" id="phoneCode"></div></div>
+                <div class="hint" id="phoneUrl"></div>
+              </div>
+            </div>
+            <div class="away" id="awayBox">
+              <div class="away-head"><span class="state">Away from home</span><span class="pill-dot" id="awayState"></span></div>
+              <div class="hint" id="awayText"></div>
+              <button class="btn ghost" id="awayBtn" style="margin-top:10px"></button>
+            </div>
+            <button class="btn ghost" id="phoneNewCode" style="margin-top:14px">New code (unpairs phones)</button>
+            <div class="hint">Your Mac must be on and awake.</div>
+          </div>
+        </div></div>
+
+        <div class="section mac-only" id="secVoice" data-nav="Voice"><h2>Voice<small>On-device and free.</small></h2><div>
+          <label class="toggle"><input type="checkbox" id="speakReplies"><i></i>Read replies aloud when I talk to Vraze</label>
+          <label class="f">Voice</label>
+          <div class="row"><select id="voiceSel"></select><button class="btn ghost" id="testVoice">Play sample</button></div>
+          <label class="f">Speed <span class="state" id="speedVal"></span></label>
+          <input type="range" id="voiceSpeed" min="0.8" max="1.4" step="0.05" style="width:100%;accent-color:var(--ink)">
+          <div class="hint">Whisper listens and Kokoro speaks, both on your Mac. First use downloads about 2 GB once.</div>
+        </div></div>
+
+        <div class="section" id="secAuto" data-nav="Automations"><h2>Automations<small>Things Vraze does on its own. Just ask: “every weekday at 7:30, start my day and read it to me”.</small></h2><div>
+          <div id="autoList"></div>
+          <div id="autoStarters"></div>
+          <div id="autoSuggest"></div>
+          <label class="f" style="margin-top:12px">Quiet hours</label>
+          <select id="quietSel"><option value="22:00-07:00">10 PM – 7 AM</option><option value="23:00-08:00">11 PM – 8 AM</option>
+            <option value="21:00-07:00">9 PM – 7 AM</option><option value="off">Off</option></select>
+          <div class="hint">During quiet hours, alerts and checks wait until morning. Things you scheduled for a time still run.</div>
+        </div></div>
+
+        <div class="section" id="secLearning" data-nav="Learning"><h2>What Vraze has learned<small>From every request and action, on this Mac only.</small></h2><div>
+          <div id="learnBox" class="hint">Loading…</div>
+          <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="forgetLearning">Forget what it learned</button></div>
+        </div></div>
+
+        <div class="section" id="secReplies" data-nav="Replies"><h2>Reply reminders<small>Vraze reminds you to answer the people you choose.</small></h2><div>
+          <label class="f">People to watch <span class="state" id="rwState"></span></label>
+          <div class="row"><input type="text" id="rwPeople" placeholder="e.g. Mom, Sam, +1 555 123 4567"><button class="btn" id="saveRw">Save</button></div>
+          <label class="f">Remind me after</label>
+          <div class="seg" id="rwAfter">
+            <label><input type="radio" name="rwAfter" value="15">15 min</label>
+            <label><input type="radio" name="rwAfter" value="30">30 min</label>
+            <label><input type="radio" name="rwAfter" value="60">1 hour</label>
+            <label><input type="radio" name="rwAfter" value="180">3 hours</label>
+          </div>
+          <div class="hint">If one of them texts you and you haven't replied in that time, Vraze adds a reminder and a notification. It only reads Messages; it never sends anything by itself. You can also just tell Vraze “remind me to reply to Sam”.</div>
+        </div></div>
+
+        <div class="section" id="secWeb" data-nav="Web"><h2>Web</h2><div>
+          <label class="toggle"><input type="checkbox" id="webSearch"><i></i>Let Vraze search the web and read pages</label>
+          <label class="f">Google AI answers (Gemini key), optional <span class="state" id="geminiState"></span></label>
+          <div class="row"><input type="password" id="geminiKey" placeholder="Free at aistudio.google.com/apikey"><button class="btn" id="saveGemini">Save</button></div>
+          <div class="hint">Searches start with Google's own AI answer, so most questions take one search. Free for hundreds of questions a day; your questions go to Google.</div>
+          <label class="f">Brave Search key, optional <span class="state" id="braveState"></span></label>
+          <div class="row"><input type="password" id="braveKey" placeholder="Free at api-dashboard.search.brave.com"><button class="btn" id="saveBrave">Save</button></div>
+          <div class="hint">Makes search more reliable on the local brain. Claude has its own search.</div>
+        </div></div>
+      </div></div>
+    </section>
+  </main>
+</div>
+
+<script>window.VRAZE_HOSTED = true;</script>
+<script>
+window.VRAZE_PHONE = true;
+// Installed from GitHub: talk to the Mac at its Tailscale address (from the link or pairing).
+window.VRAZE_HOSTED = !!window.VRAZE_HOSTED;
+if (window.VRAZE_HOSTED) {
+  const m = new URLSearchParams(location.hash.slice(1)).get('mac');
+  if (m) { localStorage.setItem('vraze_mac', m.replace(/[/]+$/, '')); history.replaceState(null, '', location.pathname); }
+  window.VRAZE_API = localStorage.getItem('vraze_mac') || '';
+} else { window.VRAZE_API = ''; }
+const CLIENT = Math.random().toString(36).slice(2);
+const tok = () => localStorage.getItem('vraze_token') || '';
+async function post(path, body) {
+  if (!window.VRAZE_API && window.VRAZE_HOSTED) { showPairing(); throw new Error('Not paired'); }
+  const r = await fetch(window.VRAZE_API + path, { method: 'POST', headers: { 'X-Vraze-Token': tok() }, body: JSON.stringify(body) });
+  if (r.status === 401) { showPairing(); throw new Error('Not paired'); }
+  return r.json();
+}
+async function runJob(name, args) {
+  // Long requests (web searches, app tasks) run on the Mac as a job; the phone checks back
+  // every second, so nothing times out even if the answer takes minutes.
+  const start = await post('/job/start', {name, args});
+  if (start.error) throw new Error(start.error);
+  // Remember it: if the phone reloads the page while you're away, the answer still shows up.
+  if (name === 'send') localStorage.setItem('vraze_job', JSON.stringify({id: start.id, at: Date.now()}));
+  try { return await waitJob(start.id); } finally { if (name === 'send') localStorage.removeItem('vraze_job'); }
+}
+async function waitJob(id) {
+  const until = Date.now() + 15 * 60e3;
+  while (true) {
+    if (Date.now() > until) throw new Error('Your Mac is taking too long. Check Vraze on your Mac.');
+    await new Promise(r => setTimeout(r, 1000));
+    let j;
+    try { j = await post('/job/result', {id}); } catch (e) { continue; }  // retry quietly
+    if (j.error) throw new Error(j.error);
+    if (j.done) return j.result;
+  }
+}
+window.addEventListener('load', async () => {
+  // A question was still being answered when the page was closed: collect the answer now.
+  let p; try { p = JSON.parse(localStorage.getItem('vraze_job') || 'null'); } catch (e) {}
+  if (!p || Date.now() - p.at > 3600e3) { localStorage.removeItem('vraze_job'); return; }
+  try { typeof startWorking === 'function' && startWorking('Finishing your last question…');
+    const r = await waitJob(p.id);
+    if (r && r.reply && typeof add === 'function') add('vraze', r.reply);
+  } catch (e) {} finally {
+    localStorage.removeItem('vraze_job'); typeof stopWorking === 'function' && stopWorking();
+    typeof renderChats === 'function' && renderChats(); }
+});
+const LONG = new Set(['send', 'start_onboarding', 'brief_now', 'today_schedule']);
+window.pywebview = { api: new Proxy({}, { get: (_, name) => async (...args) => {
+  if (LONG.has(name)) return runJob(name, args);
+  const j = await post('/api/' + name, args); if (j.error) throw new Error(j.error); return j.result; } }) };
+setInterval(async () => {
+  if (!tok()) return;
+  try {
+    if (window.VRAZE_HOSTED && !window.VRAZE_API) return;
+    const evs = await (await fetch(window.VRAZE_API + '/events?c=' + CLIENT, { headers: { 'X-Vraze-Token': tok() } })).json();
+    for (const e of evs) if (['toolStatus','streamToken','streamThinking','streamRestart','stepStatus','tasksChanged','approvalNeeded'].includes(e.fn)) window[e.fn](...e.args);
+  } catch (e) {}
+}, 400);
+</script>
+<script>
+const $ = s => document.querySelector(s);
+let api, state, busy = false, steps = null, workingEl = null, live = null;
+const SCREEN_TOOLS = new Set(['read_screen', 'click', 'type_text', 'press_keys', 'scroll', 'look_at_screen', 'open_app', 'phone_autopilot', 'mac_autopilot', 'duolingo_lesson']);
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function render(md) {
+  let h = esc(md);
+  h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank">$2</a>');
+  h = h.replace(/^\s*[-*] /gm, '• ');
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  return h;
+}
+function logEl() {
+  let c = $('#log > .col');
+  if (!c) { c = document.createElement('div'); c.className = 'col'; $('#log').appendChild(c); }
+  return c;
+}
+function clearWelcome() { const w = $('.welcome'); if (w) w.remove(); }
+function add(cls, text) {
+  clearWelcome();
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = cls === 'you' ? esc(text) : render(text);
+  if (cls === 'you') {
+    const x = document.createElement('button');
+    x.className = 'del-msg'; x.title = 'Delete this message (and Vraze\'s reply)'; x.textContent = '×';
+    x.onclick = (e) => { e.stopPropagation(); deleteMsg(d); };
+    d.appendChild(x);
+  }
+  logEl().appendChild(d); $('#log').scrollTop = 1e9; return d;
+}
+
+/* ---------- live progress ---------- */
+const LABELS = {instant: 'Instant answer', sports_scores: 'Sports scores', web_search: 'Searching the web', web_fetch: 'Reading a page', read_webpage: 'Reading a page',
+  recall: 'Checking memory', remember: 'Saved to memory', update_memory: 'Updated memory', forget: 'Removed a memory',
+  read_screen: 'Looking at the screen', look_at_screen: 'Looking closely', click: 'Clicking', type_text: 'Typing',
+  press_keys: 'Pressing keys', scroll: 'Scrolling', open_app: 'Opening an app', create_note: 'Making a note',
+  create_reminder: 'Adding a reminder', current_time: 'Checking the time', topic_done: 'Topic done',
+  mail_recent: 'Checking email', mail_read: 'Reading an email', mail_draft: 'Drafting an email', mail_send: 'Sending email',
+  calendar_events: 'Checking calendar', calendar_add: 'Adding to calendar', notes_search: 'Searching notes',
+  reminders_list: 'Checking reminders', reading_file: 'Reading your file', look_at_attachment: 'Looking at your photo', phone_autopilot: 'Using your iPhone', mac_autopilot: 'Using your Mac', web_autopilot: 'Browsing the web', duolingo_lesson: 'Doing your Duolingo lesson', service_connect: 'Connecting a service', contacts_find: 'Looking up a contact', messages_send: 'Sending a message'};
+function startWorking(label) {
+  clearWelcome(); steps = null; live = null;
+  workingEl = document.createElement('div'); workingEl.className = 'working';
+  workingEl.innerHTML = '<div class="spinner"></div><span>' + label + '</span>';
+  logEl().appendChild(workingEl); $('#log').scrollTop = 1e9;
+}
+function stopWorking() { if (workingEl) workingEl.remove(); workingEl = null; $('#controlBanner').classList.remove('show'); }
+function setWorkingLabel(t) { if (workingEl) workingEl.querySelector('span').textContent = t; }
+function toolStatus(name) {
+  if (!workingEl) return;
+  clearLive();
+  const label = LABELS[name] || name.replace(/_/g, ' ');
+  setWorkingLabel(label + '…');
+  if (SCREEN_TOOLS.has(name)) $('#controlBanner').classList.add('show');
+  if (!steps) { steps = document.createElement('div'); steps.className = 'steps'; logEl().insertBefore(steps, workingEl); }
+  const last = steps.lastElementChild;
+  if (last && last.dataset.name === name) { last.dataset.n = (+last.dataset.n || 1) + 1; last.textContent = label + ' ×' + last.dataset.n; return; }
+  const c = document.createElement('span'); c.className = 'step'; c.dataset.name = name; c.textContent = label; steps.appendChild(c);
+}
+function stepStatus(text) { if (workingEl) { clearLive(); setWorkingLabel(text); } }
+function streamThinking() { if (workingEl && !live) setWorkingLabel('Thinking…'); }
+function streamToken(t) {
+  if (!workingEl) return;  // a late word after the reply already finished
+  if (!live) { live = document.createElement('div'); live.className = 'msg vraze live'; live._t = ''; logEl().insertBefore(live, workingEl); setWorkingLabel('Writing…'); }
+  live._t += t; live.innerHTML = render(live._t); $('#log').scrollTop = 1e9;
+}
+function clearLive() { if (live) live.remove(); live = null; }
+function streamRestart() { clearLive(); if (workingEl) setWorkingLabel('The brain got stuck — restarting it…'); }
+async function call(fn, ...args) {
+  try { return await api[fn](...args); } catch (e) { add('err', 'Something went wrong: ' + (e.message || e)); throw e; }
+}
+
+function setBusy(b) {
+  busy = b;
+  const s = $('#send');
+  s.classList.toggle('stop', b); s.title = b ? 'Stop' : 'Send';
+  s.innerHTML = `<svg class="i"><use href="#i-${b ? 'stop' : 'up'}"/></svg>`;
+  s.disabled = !b && !$('#input').value.trim() && !files.length;
+}
+/* ---------- photos and files added to the next message ---------- */
+let files = [];
+function renderFiles() {
+  $('#files').innerHTML = files.map((f, i) => `<div class="file ${f.id ? '' : 'wait'}">${f.thumb ? `<img src="${f.thumb}" alt="">` : ''}<span>${esc(f.name)}</span><button data-unfile="${i}" aria-label="Remove">×</button></div>`).join('');
+  if (!busy) $('#send').disabled = !$('#input').value.trim() && !files.length;
+}
+function fileData(file) {  // photos are shrunk first: quick to send from the phone, and HEIC becomes JPEG
+  const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({name: file.name || 'photo.png', data: r.result}); r.onerror = no; r.readAsDataURL(file); });
+  if (!file.type.startsWith('image/')) return raw();
+  return new Promise(ok => { const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok({name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', .88), pic: true}); };
+    im.onerror = () => { URL.revokeObjectURL(url); ok(raw()); }; im.src = url; });
+}
+async function addFiles(list) {
+  for (const file of [...list]) {
+    if (files.length >= 5) { toast('Up to 5 files at a time'); break; }
+    if (file.size > 20 * 1024 * 1024 && !file.type.startsWith('image/')) { toast('That file is over 20 MB'); continue; }
+    const f = {name: file.name || 'photo'}; files.push(f); renderFiles();
+    f.ready = (async () => { try { const d = await fileData(file); if (d.pic) { f.thumb = d.data; renderFiles(); }
+      const r = await api.attach(d.name, d.data); if (!r.ok) throw new Error(r.error); f.id = r.id; f.name = r.name; }
+      catch (e) { files = files.filter(x => x !== f); toast(e.message || 'Couldn’t add that file'); } renderFiles(); })();
+  }
+}
+async function send(text, voice = false) {
+  if (voice !== true && files.length && !busy) {
+    await Promise.all(files.map(f => f.ready));
+    if (files.length && !text.trim()) text = files.length > 1 ? 'What are these?' : 'What is this?';
+  }
+  if (busy || !text.trim()) return null;
+  const sent = voice ? [] : files.filter(f => f.id); if (!voice) { files = []; renderFiles(); }
+  setBusy(true); add('you', text + sent.map(f => '\n📎 ' + f.name).join('')); startWorking('Thinking…');
+  if (voice) setVoiceUI('speaking');
+  try { const r = await (voice ? call('send_voice', text) : sent.length ? call('send', text, sent.map(f => f.id)) : call('send', text)); clearLive(); stopWorking(); add('vraze', r.reply); addFeedback(r.turn); addUndo(r.undo); addSuggest(r.suggest); setOnboarding(r.onboarding); renderChats(); return r.reply; }
+  finally { clearLive(); stopWorking(); setBusy(false); refresh(); }
+}
+function addSuggest(list) {
+  document.querySelectorAll('.suggest-row').forEach(e => e.remove());  // only the latest reply has them
+  if (!list || !list.length) return;
+  const row = document.createElement('div'); row.className = 'suggest-row';
+  list.forEach(q => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = q;
+    b.onclick = () => { row.remove(); send(q); }; row.appendChild(b); });
+  logEl().appendChild(row); $('#log').scrollTop = 1e9;
+}
+function addFeedback(turn) {
+  if (!turn) return;
+  const msgs = logEl().querySelectorAll('.msg.vraze'); const m = msgs[msgs.length - 1]; if (!m) return;
+  document.querySelectorAll('.msg.vraze.latest').forEach(e => e.classList.remove('latest'));
+  m.classList.add('latest');
+  const f = document.createElement('div'); f.className = 'fb';
+  f.innerHTML = `<button title="Good answer" data-v="1">👍</button><button title="Not right" data-v="-1">👎</button>`;
+  f.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    await api.feedback(turn, +b.dataset.v);
+    f.innerHTML = `<span>${+b.dataset.v > 0 ? 'Thanks — noted.' : 'Noted — Vraze will learn from this.'}</span>`;
+  });
+  m.appendChild(f);
+}
+function addUndo(items) {
+  for (const u of items || []) {
+    const b = document.createElement('div'); b.className = 'undo-row';
+    b.innerHTML = `<span>${esc(u.label)}</span><button class="btn ghost sm">Undo</button>`;
+    b.querySelector('button').onclick = async () => {
+      const btn = b.querySelector('button'); btn.disabled = true;
+      const msg = await api.undo(u.id); b.innerHTML = `<span>${esc(msg)}</span>`; refresh();
+      if (dayData) loadDay(true);
+    };
+    logEl().appendChild(b); $('#log').scrollTop = 1e9;
+  }
+}
+function setOnboarding(on) { $('#onboardBanner').classList.toggle('show', !!on); }
+
+
+
+/* ---------- phone: pairing, approvals, Mac-side phone settings ---------- */
+function modal({title, body = '', input = false, yes = 'OK', no = 'Cancel', fields = null, extra = ''}) {
+  return new Promise(res => {
+    $('#mTitle').textContent = title; $('#mBody').textContent = body;
+    $('#mFields').innerHTML = (fields || []).map(f => `<label class="f">${esc(f.label)}</label>
+      <input type="${f.secret ? 'password' : 'text'}" data-k="${f.id}" placeholder="${esc(f.placeholder || '')}" autocomplete="off">
+      ${f.hint ? `<div class="hint">${f.hint}</div>` : ''}`).join('');
+    if (fields) setTimeout(() => { const i = $('#mFields input'); i && i.focus(); }, 50);
+    $('#mInput').style.display = input ? '' : 'none'; $('#mInput').value = '';
+    $('#mYes').textContent = yes; $('#mNo').textContent = no; $('#mNo').style.display = no ? '' : 'none';
+    $('#mExtra').textContent = extra; $('#mExtra').style.display = extra ? '' : 'none';
+    $('#mExtra').onclick = () => done('extra');
+    $('#modal').classList.add('show'); if (input) setTimeout(() => $('#mInput').focus(), 50);
+    const done = v => { $('#modal').classList.remove('show'); $('#mYes').onclick = $('#mNo').onclick = $('#mExtra').onclick = null; res(v); };
+    $('#mYes').onclick = () => done(fields ? Object.fromEntries([...document.querySelectorAll('#mFields input')]
+      .map(i => [i.dataset.k, i.value.trim()])) : input ? $('#mInput').value.trim() : true);
+    $('#mNo').onclick = () => done(input ? null : false);
+  });
+}
+let pairing = false;
+async function showPairing(msg) {
+  if (pairing) return; pairing = true;
+  while (true) {
+    let code;
+    if (window.VRAZE_HOSTED && !window.VRAZE_API) {
+      // The app is installed from GitHub: it also needs to know which Mac to talk to.
+      const v = await modal({title: 'Pair with your Mac', body: msg || 'On your Mac, open Vraze → Settings → Phone. Enter the Mac address and pairing code shown there.',
+        fields: [{id: 'mac', label: 'Mac address', placeholder: 'https://your-mac.tail1234.ts.net'}, {id: 'code', label: 'Pairing code', placeholder: '8 letters'}], yes: 'Pair', no: ''});
+      let mac = (v.mac || '').trim().replace(/\/+$/, ''); if (mac && !/^https?:/.test(mac)) mac = 'https://' + mac;
+      window.VRAZE_API = mac; code = v.code;
+    } else {
+      code = await modal({title: 'Pair with your Mac', body: msg || 'Enter the pairing code shown in Vraze on your Mac → Settings → Phone.', input: true, yes: 'Pair', no: ''});
+    }
+    let r;
+    try { r = await (await fetch((window.VRAZE_API || '') + '/pair', {method: 'POST', body: JSON.stringify({code})})).json(); }
+    catch (e) { r = {error: 'Can’t reach your Mac. Check that Vraze is open on it and Tailscale is on, on both devices.'}; if (window.VRAZE_HOSTED) window.VRAZE_API = ''; }
+    if (r.ok) { localStorage.setItem('vraze_token', r.token); if (window.VRAZE_HOSTED) localStorage.setItem('vraze_mac', window.VRAZE_API); location.reload(); return; }
+    msg = r.error || 'That code didn’t match. Try again.';
+  }
+}
+async function approvalNeeded(id, title, body, always) {
+  const ans = await modal({title, body, yes: 'Allow once', no: 'Don’t allow', extra: always || ''});
+  if (window.VRAZE_PHONE) {
+    await fetch((window.VRAZE_API || '') + '/approve', {method: 'POST', headers: {'X-Vraze-Token': localStorage.getItem('vraze_token') || ''}, body: JSON.stringify({id, ok: !!ans})});
+  } else {
+    await api.answer_approval(id, ans === 'extra' ? 'always' : ans ? 'yes' : 'no');
+    if (ans === 'extra') renderTrusted();
+  }
+}
+async function renderTrusted() {
+  const t = await api.trusted_list();
+  $('#trustedList').innerHTML = t.length ? t.map(k => `<span class="chip trusted">${esc(k.replace('app:', '').replace('site:', ''))}
+    <b class="x" data-untrust="${esc(k)}" title="Ask again">×</b></span>`).join('') : '<span class="hint">None yet. When Vraze asks, choose “Always allow” to add an app or site.</span>';
+}
+async function renderPhone(st) {
+  st = st || await api.phone_status();
+  if (!st.available) return;
+  $('#phoneOn').checked = st.enabled; $('#phoneBox').style.display = st.enabled ? '' : 'none';
+  if (!st.enabled) return;
+  $('#phoneQr').src = st.qr; $('#phoneCode').textContent = st.code;
+  const ts = st.tailscale || {};
+  $('#phoneUrl').textContent = ts.connected
+    ? 'Or open ' + st.url + ' in Safari on your iPhone. At home without Tailscale: ' + st.home_url
+    : 'Or open ' + st.url + ' in Safari on your iPhone (same Wi-Fi as this Mac).';
+  const s = $('#awayState'), t = $('#awayText'), b = $('#awayBtn');
+  s.classList.toggle('on', !!ts.connected);
+  if (ts.connected) {
+    s.textContent = 'On · Tailscale';
+    t.innerHTML = 'The code above now uses your private Tailscale address, so the home-screen app works anywhere your iPhone has Tailscale switched on. The connection is encrypted end to end.'
+      + (ts.name ? '<br>Mac name on Tailscale: <b>' + ts.name + '</b>' : '')
+      + '<br>Already added Vraze with the Wi-Fi link? Remove it and add it again from this code.'
+      + (st.pages_url ? `<br><br><b>Install from GitHub:</b> open <span class="code-sm">${esc(st.pages_url)}</span> in Safari on your iPhone, then Share → Add to Home Screen.` : '');
+    b.textContent = 'Open Tailscale';
+  } else if (ts.installed) {
+    s.textContent = 'Not signed in';
+    t.innerHTML = 'Tailscale is installed on this Mac but not connected. Open it and sign in, then do the same on your iPhone with the same account.';
+    b.textContent = 'Open Tailscale';
+  } else {
+    s.textContent = 'Off';
+    t.innerHTML = 'To use Vraze away from home, install <b>Tailscale</b> (free) on this Mac and on your iPhone, and sign in with the same account on both. It makes a private, encrypted link between your own devices. Nothing is opened to the internet.';
+    b.textContent = 'Get Tailscale for Mac';
+  }
+}
+
+/* ---------- your day ---------- */
+const hm = m => { const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0);
+  return d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); };
+let dayData = null;
+async function loadDay(force = false) {
+  if (!dayData || force) $('#dayBody').innerHTML = '<div class="working"><span class="spinner"></span>Reading your calendar…</div>';
+  try { dayData = await api.today_schedule(force); } catch (e) { dayData = {error: String(e), events: []}; }
+  renderDay();
+}
+function renderDay() {
+  const d = dayData; if (!d) return;
+  $('#dayDate').textContent = d.date || '';
+  if (d.error) {
+    $('#dayBody').innerHTML = `<div class="day-empty"><div class="big">Can't read your calendar yet</div>${esc(d.error)}
+      <div style="margin-top:14px" class="row"><button class="btn" id="dayGrant">Allow Calendar access</button>
+      <button class="btn ghost" id="dayPerm">Open Privacy settings</button></div></div>`;
+    $('#dayGrant').onclick = async () => { $('#dayGrant').disabled = true; $('#dayGrant').textContent = 'Click OK in the macOS dialog…';
+      await api.grant_app_access('Calendar'); loadDay(true); };
+    $('#dayPerm').onclick = () => api.open_calendar_privacy(); $('#dayCount').textContent = ''; return;
+  }
+  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const allDay = d.events.filter(e => e.all_day), timed = d.events.filter(e => !e.all_day);
+  const left = timed.filter(e => e.end > nowM).length;
+  $('#dayCount').textContent = left || '';
+  if (!d.events.length) {
+    $('#dayBody').innerHTML = '<div class="day-empty"><div class="big">Nothing on your calendar today.</div>An open day — enjoy it.</div>' + remindersHtml(d) + inboxHtml(d);
+    bindReminderGrant(); return;
+  }
+  let html = allDay.length ? `<div class="day-allday">${allDay.map(e => `<span>${esc(e.title)} · all day</span>`).join('')}</div>` : '';
+  let lineDone = false;
+  const nowLine = () => `<div class="day-nowline">Now · ${hm(nowM)}</div>`;
+  for (const e of timed) {
+    const past = e.end <= nowM, current = e.start <= nowM && nowM < e.end;
+    if (!lineDone && !past && !current && e.start > nowM) { html += nowLine(); lineDone = true; }
+    const soon = !current && e.start > nowM && e.start - nowM <= 60;
+    html += `<div class="day-ev ${past ? 'past' : ''} ${current ? 'now' : ''}">
+      <div class="when">${hm(e.start)} – ${hm(e.end)}</div>
+      <div><div class="what">${esc(e.title)}${current ? '<span class="tag">Now</span>' : soon ? `<span class="tag">In ${e.start - nowM} min</span>` : ''}</div>
+      ${e.location ? `<div class="where">${esc(e.location)}</div>` : ''}</div></div>`;
+  }
+  if (!lineDone && timed.length && timed.every(e => e.end <= nowM)) html += nowLine();
+  $('#dayBody').innerHTML = html + remindersHtml(d) + inboxHtml(d);
+  bindReminderGrant();
+}
+// Only while the page is on screen: a hidden Vraze does no work at all.
+setInterval(() => { if (!document.hidden && $('#view-today').classList.contains('show')) renderDay(); }, 60e3);
+setInterval(() => { if (!document.hidden && $('#view-today').classList.contains('show')) loadDay(true); }, 5 * 60e3);
+
+/* ---------- chat history ---------- */
+async function renderChats() {
+  const r = await api.list_chats();
+  $('#recentHead').style.display = r.chats.length ? '' : 'none';
+  $('#recent').innerHTML = r.chats.map(c => `<button class="chat-item ${c.id === r.current ? 'active' : ''}" data-chat="${c.id}">
+    <span>${esc(c.title)}</span><b class="x" data-delchat="${c.id}" title="Delete chat">×</b></button>`).join('');
+}
+async function openChat(id) {
+  const r = await api.open_chat(id);
+  if (!r.ok) return renderChats();
+  logEl().innerHTML = '';
+  for (const m of r.messages) add(m.role === 'user' ? 'you' : 'vraze', m.text);
+  setOnboarding(false); show('chat'); renderChats();
+}
+
+/* ---------- connections ---------- */
+const TRY = {
+  mail: 'Summarize my unread emails', calendar: 'What’s on my calendar tomorrow?',
+  notes: 'What’s on my reminders list?', people: 'Find Sam’s phone number',
+  browsers: 'Summarize the page I have open', music: 'Play something relaxing',
+  files: 'Find the newest PDF in my Downloads', system: 'How’s my battery and storage?',
+  places: 'Directions to the nearest airport', time: 'Set a 25-minute focus timer',
+  shortcuts: 'What Shortcuts do I have?', info: 'What’s the weather this weekend?'};
+function tryIt(text) { show('chat'); const i = $('#input'); i.value = text; i.focus(); i.dispatchEvent(new Event('input')); }
+const connBusy = new Set();
+const you = t => { t = t.replace(/the user is/g, 'you are').replace(/the user's/g, 'your').replace(/the user/g, 'you'); return t[0].toUpperCase() + t.slice(1); };
+async function renderConnections(c) {
+  c = c || await api.connections_status();
+  const on = c.services.filter(x => x.connected).length;
+  $('#connCount').textContent = on || '';
+  $('#macGrid').innerHTML = c.mac.map(g => `<div class="card on">
+      <div class="card-top"><h3>${esc(g.label)}</h3><span class="pill-dot on">Ready</span></div>
+      <p>${esc(you(g.about))}.</p>
+      ${TRY[g.id] ? `<div class="foot"><span class="try" data-try="${esc(TRY[g.id])}">Try: “${esc(TRY[g.id])}”</span></div>` : ''}
+    </div>`).join('') + `<div class="card">
+      <div class="card-top"><h3>Any other app</h3>${(() => { const p = (state || {}).permissions || {};
+        const ok = p.accessibility && p.screen_recording; return `<span class="pill-dot ${ok ? 'on' : ''}">${ok ? 'Ready' : 'Off'}</span>`; })()}</div>
+      <p>Vraze can read and click in any app on screen. It needs Accessibility and Screen Recording (Settings → Screen control).</p>
+      <div class="foot"><span class="try" data-try="Open Calculator and work out 7 × 6">Try: “Open Calculator and work out 7 × 6”</span></div></div>`;
+  const b = c.browser;
+  $('#vbState').textContent = !b.chrome ? 'Needs Chrome' : b.open ? 'Open' : 'Ready';
+  $('#vbState').classList.toggle('on', b.chrome);
+  $('#vbOpen').style.display = b.chrome ? '' : 'none'; $('#vbClose').style.display = b.open ? '' : 'none';
+  $('#svcGrid').innerHTML = c.services.map(x => {
+    const busy = connBusy.has(x.id);
+    const signin = x.auth === 'oauth' || x.auth === 'google';
+    const action = busy ? `<span class="busy"><span class="spinner"></span>${signin ? 'Waiting for sign-in…' : 'Connecting…'}</span>`
+      : x.connected ? `<button class="btn ghost sm" data-disc="${x.id}">Disconnect</button>`
+      : `<button class="btn ghost sm" data-conn="${x.id}">Connect</button>`;
+    return `<div class="card ${x.connected ? 'on' : ''}">
+      <div class="card-top"><h3>${esc(x.name)}</h3>${x.connected ? `<span class="pill-dot on">${x.tools} tools</span>` : `<span class="cat">${esc(x.category)}</span>`}</div>
+      <p>${esc(you(x.about))}.</p>
+      <div class="foot"><span>${x.connected ? 'Connected ' + esc(x.since.slice(0, 10)) : x.auth === 'oauth' ? 'Sign in' : x.auth === 'google' ? 'Your key + sign in' : x.auth === 'token' ? 'Token' : 'No account needed'}</span>${action}</div>
+      ${busy && signin ? `<div class="signin-help">The sign-in page is open in Safari (passkeys and saved passwords work there).
+        <div class="row"><button class="btn ghost sm" data-reopen="safari">Open in Safari</button><button class="btn ghost sm" data-reopen="chrome">Open in Chrome</button><button class="btn ghost sm" data-copylink="1">Copy link</button></div>
+        Passkey not working? On the sign-in page click “Try another way”, then use your password or your phone.</div>` : ''}</div>`;
+  }).join('');
+}
+async function connectGoogle() {
+  const st = await api.connections_status(); const g = st.services.find(s => s.id === 'google');
+  if (g && g.has_key) {
+    const use = await modal({title: 'Connect Google', body: 'Your Google sign-in key is saved. Vraze will open Google’s sign-in in Safari, where your Mac’s passkeys and saved passwords work. Choose your account and click Continue on each screen.',
+      yes: 'Sign in to Google', no: 'Enter a new key'});
+    if (use) return finishGoogle('', '');
+  }
+  const go = await modal({title: 'Connect Google',
+    body: 'Google needs a personal sign-in key from your own Google account (free, about 2 minutes):\n\n'
+      + '1. Click “Open Google setup”. Sign in, pick or create a project, tick “Use this client for an AI-powered agent”, and click Continue.\n'
+      + '2. Copy the Client ID and Client Secret it shows into the next screen.\n\n'
+      + 'Then you sign in to Google once, and Vraze gets Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts.',
+    yes: 'Open Google setup', no: 'I have my key'});
+  if (go) await api.open_google_setup();
+  const v = await modal({title: 'Your Google sign-in key', body: 'Paste what Google showed you. It\'s kept private on this Mac.',
+    fields: [{id: 'id', label: 'Client ID', placeholder: '…apps.googleusercontent.com'}, {id: 'secret', label: 'Client Secret', secret: true}], yes: 'Connect'});
+  if (!v || !v.id) return;
+  return finishGoogle(v.id, v.secret);
+}
+async function finishGoogle(id, secret) {
+  connBusy.add('google'); renderConnections();
+  const r = await api.connect_google(id, secret);
+  connBusy.delete('google'); renderConnections();
+  if (!r.ok) return modal({title: 'Couldn’t connect Google', body: r.error, no: ''});
+  modal({title: 'Google connected', body: 'Connected: ' + r.connected.join(', ') + (r.failed.length ? '\n\nNot available on your account: ' + r.failed.join(', ') : ''), no: ''});
+}
+async function connectService(id) {
+  if (id === 'google') return connectGoogle();
+  const c = await api.connections_status(); const x = c.services.find(s => s.id === id);
+  let url = '', token = '';
+  if (x.auth === 'token') {
+    const fields = [];
+    if (x.needs_url) fields.push({id: 'url', label: 'Home Assistant address', placeholder: 'http://homeassistant.local:8123'});
+    fields.push({id: 'token', label: id === 'github' ? 'GitHub personal access token' : 'Long-lived access token', secret: true,
+      hint: id === 'github' ? 'Create one at github.com → Settings → Developer settings → Personal access tokens.'
+        : 'In Home Assistant: your profile → Security → Long-lived access tokens. Also add the “Model Context Protocol Server” integration.'});
+    const v = await modal({title: 'Connect ' + x.name, body: 'The token is kept private on this Mac.', fields, yes: 'Connect'});
+    if (!v || !v.token) return; url = v.url || ''; token = v.token;
+  } else if (x.auth === 'oauth') {
+    const ok = await modal({title: 'Connect ' + x.name, body: `Vraze will open ${x.name}’s sign-in page in Safari (your Mac’s passkeys and saved passwords work there). Sign in, choose what Vraze may access, then come back here.`, yes: 'Continue'});
+    if (!ok) return;
+  }
+  connBusy.add(id); renderConnections(c);
+  const r = await api.connect_service(id, url, token, '');
+  connBusy.delete(id); renderConnections();
+  if (!r.ok) modal({title: 'Couldn’t connect', body: r.error, no: ''});
+}
+async function addCustom() {
+  const v = await modal({title: 'Add a service', body: 'Paste the MCP address the service gives you (it starts with https://). Most open their own sign-in page; some give you a token instead.',
+    fields: [{id: 'name', label: 'Name', placeholder: 'e.g. My CRM'}, {id: 'url', label: 'MCP address', placeholder: 'https://…/mcp'},
+             {id: 'token', label: 'Token (only if the service gave you one)', secret: true}], yes: 'Connect'});
+  if (!v || !v.url) return;
+  const r = await api.connect_service('custom', v.url, v.token, v.name);
+  renderConnections();
+  if (!r.ok) modal({title: 'Couldn’t connect', body: r.error, no: ''});
+}
+
+/* ---------- background tasks ---------- */
+let bgMode = false;
+const STATUS = {queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', interrupted: 'Interrupted'};
+async function loadTasks() {
+  const items = await api.list_tasks();
+  const list = $('#taskList');
+  list.innerHTML = items.length ? '' : '<p class="sub">No tasks yet. Try “Daily brief now”.</p>';
+  for (const t of items) {
+    const d = document.createElement('div'); d.className = 'task';
+    const steps = t.steps.length ? [...new Set(t.steps)].map(n => LABELS[n] || n.replace(/_/g, ' ')).join(' · ') : '';
+    d.innerHTML = `<div class="task-head"><span class="task-title">${esc(t.title)}</span>
+      <span class="task-status ${t.status}">${STATUS[t.status] || t.status}</span></div>
+      ${steps ? `<div class="task-steps">${esc(steps)}</div>` : ''}
+      ${t.result ? `<div class="task-result collapsed">${render(t.result)}</div>` : ''}`;
+    const r = d.querySelector('.task-result'); if (r) r.onclick = () => r.classList.toggle('collapsed');
+    list.appendChild(d);
+  }
+}
+function tasksChanged() { if ($('#view-tasks').classList.contains('show')) loadTasks(); refresh(); }
+async function submitTask(text) { if (!text.trim()) return; await api.submit_task(text); show('tasks'); }
+
+/* ---------- voice ---------- */
+let voiceMode = null, talkMode = false;
+const WAVE = 40; $('#wave').innerHTML = '<i></i>'.repeat(WAVE); const hist = new Array(WAVE).fill(0);
+function voiceLevel(v) { hist.push(v); hist.shift(); $('#wave').querySelectorAll('i').forEach((b, i) => b.style.height = (3 + hist[i] * 21) + 'px'); }
+function voiceStatus(msg) { if (voiceMode) $('#voiceLabel').textContent = msg.charAt(0).toUpperCase() + msg.slice(1); }
+function setVoiceUI(mode) {
+  voiceMode = mode;
+  $('#voicebar').classList.toggle('show', !!mode);
+  $('#mic').classList.toggle('on', mode === 'listening' && !talkMode);
+  $('#talkBtn').classList.toggle('on', talkMode);
+  if (mode) $('#voiceLabel').textContent = mode === 'listening' ? 'Listening…' : 'Speaking…';
+  if (mode !== 'listening') voiceLevel(0);
+}
+async function listenOnce() {
+  if (busy) return;
+  setVoiceUI('listening');
+  const r = await api.voice_listen(); setVoiceUI(null);
+  if (r.error) { add('err', r.error); talkMode = false; setVoiceUI(null); return; }
+  if (!r.text) { if (talkMode) { talkMode = false; setVoiceUI(null); } return; }
+  await handleSpoken(r.text);
+}
+async function handleSpoken(text) {
+  // Vraze starts speaking while it's still writing; talk over it to interrupt.
+  const reply = await send(text, true);
+  if (reply && state.settings.speak_replies) {
+    setVoiceUI('speaking');
+    const w = await api.wait_speaking(talkMode);
+    setVoiceUI(null);
+    if (w.interrupted && w.text) { await handleSpoken(w.text); return; }
+  }
+  if (talkMode) listenOnce();
+}
+function stopEverything() { talkMode = false; api.stop_all(); setVoiceUI(null); }
+
+/* ---------- welcome ---------- */
+function welcome() {
+  const name = state.settings.user_name;
+  logEl().innerHTML = `<div class="welcome">
+    <h1 class="serif">${name ? 'Good to see you, ' + esc(name) + '.' : 'Hello.'}</h1>
+    <p>${state.memory_count ? `I remember ${state.memory_count} things about you. What should we do?` : 'Tell me what you need, or start with “Get to know me”.'}</p>
+    <div class="suggest">
+      <button class="chip" data-q="What's the biggest tech news today? Top 3 with links.">Today's tech news</button>
+      <button class="chip" data-q="What do you know about me so far?">What do you know about me?</button>
+      <button class="chip" data-q="What app am I using right now, and what's on screen?">What's on my screen?</button>
+      <button class="chip" data-q="Make a note called Ideas with three ideas for a weekend project.">Write a note</button>
+      <button class="chip" id="chipBrief">Daily brief</button>
+    </div></div>`;
+  document.querySelectorAll('.suggest .chip[data-q]').forEach(b => b.onclick = () => send(b.dataset.q));
+  $('#chipBrief').onclick = async () => { await api.brief_now(); show('tasks'); };
+}
+
+/* ---------- state ---------- */
+function setSeg(name, value) {
+  document.querySelectorAll(`input[name=${name}]`).forEach(r => { r.checked = r.value === value; r.parentElement.classList.toggle('on', r.checked); });
+}
+async function refresh() {
+  state = await api.get_state();
+  const s = state.settings, local = s.brain === 'local', theme = s.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  setSeg('theme', theme); setSeg('brain', s.brain);
+  $('#memCount').textContent = state.memory_count || '';
+  $('#onboardLabel').textContent = state.onboarding_left ? 'Get to know me' : 'Redo the interview';
+  if (document.activeElement !== $('#userName')) $('#userName').value = s.user_name;
+  if (document.activeElement !== $('#teams')) $('#teams').value = (s.teams || []).join(', ');
+  if (document.activeElement !== $('#homeCity')) $('#homeCity').value = s.home_city || '';
+  document.querySelectorAll('input[name=persona]').forEach(r => { r.checked = r.value === (s.personality || 'friendly');
+    r.parentElement.classList.toggle('on', r.checked); });
+  $('#claudeOpts').style.display = local ? 'none' : '';
+  $('#localOpts').style.display = local ? '' : 'none';
+  if (![...$('#localModel').options].some(o => o.value === s.local_model)) $('#localModel').add(new Option(s.local_model, s.local_model));
+  $('#localModel').value = s.local_model; $('#pullCmd').textContent = 'ollama pull ' + s.local_model;
+  $('#webSearch').checked = s.web_search;
+  $('#keyState').textContent = state.has_anthropic_key ? '· saved' : '· not set';
+  $('#braveState').textContent = state.has_brave_key ? '· saved' : '· not set';
+  $('#geminiState').textContent = state.has_gemini_key ? '· saved' : '· not set';
+  if (!$('#voiceSel').options.length) for (const [id, label] of Object.entries(state.voices)) $('#voiceSel').add(new Option(label, id));
+  $('#voiceSel').value = s.voice; $('#voiceSpeed').value = s.voice_speed; $('#speedVal').textContent = '· ' + Number(s.voice_speed).toFixed(2) + '×';
+  $('#speakReplies').checked = s.speak_replies;
+  $('#smartBrain').checked = !!s.smart_brain;
+  $('#textCommands').checked = !!s.text_commands; $('#awayTexts').checked = !!s.away_texts;
+  api.away_status().then(r => { $('#myHandle').textContent = r.found ? r.handle : 'not found (needs Full Disk Access and one sent message)'; });
+  $('#briefEnabled').checked = s.brief_enabled; $('#briefTime').value = s.brief_time; $('#awayMin').value = s.away_minutes;
+  $('#taskCount').textContent = state.tasks_running ? state.tasks_running + ' running' : '';
+  const p = state.permissions;
+  $('#permAx').textContent = p.accessibility ? 'On' : 'Off'; $('#permAx').className = 'state ' + (p.accessibility ? 'good' : 'bad');
+  $('#permScreen').textContent = p.screen_recording ? 'On' : 'Off'; $('#permScreen').className = 'state ' + (p.screen_recording ? 'good' : 'bad');
+  $('#grantAx').style.display = p.accessibility ? 'none' : ''; $('#grantScreen').style.display = p.screen_recording ? 'none' : '';
+  $('#sysBrain').textContent = local ? 'Local · free' : 'Claude';
+  $('#sysDetail').textContent = state.low_power && local
+    ? 'Low Power Mode is on, so replies are slower. Turn it off in System Settings → Battery.'
+    : (local ? s.local_model.split(':')[0] : 'Opus 5.5') + (p.accessibility ? ' · can use apps' : '');
+  setOnboarding(state.onboarding_active);
+}
+async function checkBrain() {
+  const el = $('#brainStatus'); el.className = 'state'; el.textContent = 'Checking…';
+  const r = await api.check_brain();
+  el.className = 'state ' + (r.ok ? 'good' : 'bad'); el.textContent = r.ok ? 'Ready' : r.msg;
+  $('#sysDot').className = 'dot ' + (r.ok ? 'ok' : 'bad');
+  return r.ok;
+}
+async function saveSettings(u, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try {
+    await call('save_settings', u); await refresh();
+    if ('brain' in u || 'local_model' in u) checkBrain();
+    if ('user_name' in u && $('.welcome')) welcome();  // greeting shows the new name right away
+    btn ? flash(btn, 'Saved ✓') : toast('Saved');
+  } catch (e) { btn ? flash(btn, 'Couldn’t save', true) : toast('Couldn’t save — try again'); }
+}
+function flash(btn, text, bad = false) {
+  const label = btn.dataset.label || (btn.dataset.label = 'Save');
+  btn.disabled = false; btn.textContent = text; btn.classList.toggle('saved', !bad);
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = label; btn.classList.remove('saved'); }, 2000);
+}
+let toastT;
+function deleteMsg(el) {
+  if (busy) { toast('Wait until Vraze finishes, then delete it.'); return; }
+  const mine = [...logEl().querySelectorAll('.msg.you')];
+  const n = mine.indexOf(el);
+  if (n < 0) return;
+  api.delete_message(n).then(r => {
+    if (!r || !r.ok) { toast('Couldn’t delete that message'); return; }
+    // remove it and everything Vraze showed for it, up to your next message
+    let x = el.nextElementSibling;
+    while (x && !x.classList.contains('you')) { const nx = x.nextElementSibling; x.remove(); x = nx; }
+    el.remove();
+    toast('Deleted — Vraze won’t use it any more');
+  });
+}
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600);
+}
+async function saveSecret(name, inputSel, btn) {
+  const v = $(inputSel).value.trim();
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    await call('set_secret', name, v); $(inputSel).value = ''; await refresh();
+    if (name === 'anthropic_api_key') checkBrain();
+    flash(btn, v ? 'Saved ✓' : 'Removed ✓');
+  } catch (e) { flash(btn, 'Couldn’t save', true); }
+}
+
+async function loadMemories() {
+  const items = await api.list_memories($('#memSearch').value);
+  const kinds = {}; items.forEach(m => kinds[m.kind] = (kinds[m.kind] || 0) + 1);
+  $('#stats').innerHTML = `<div><b>${state.memory_count}</b><span>memories</span></div>
+    <div><b>${kinds.person || 0}</b><span>people</span></div><div><b>${kinds.preference || 0}</b><span>preferences</span></div>`;
+  const list = $('#memList');
+  list.innerHTML = items.length ? '' : '<p class="sub" style="margin-top:20px">Nothing here yet.</p>';
+  for (const m of items) {
+    const row = document.createElement('div'); row.className = 'mem';
+    row.innerHTML = `<span class="kind">${esc(m.kind)}</span><span class="text">${esc(m.content)}</span>
+      <span class="actions"><button data-a="edit">Edit</button><button data-a="del">Delete</button></span>`;
+    const text = row.querySelector('.text');
+    row.querySelector('[data-a=edit]').onclick = async e => {
+      if (text.isContentEditable) { await api.edit_memory(m.id, text.textContent); text.contentEditable = false; e.target.textContent = 'Edit'; }
+      else { text.contentEditable = true; text.focus(); e.target.textContent = 'Save'; } };
+    row.querySelector('[data-a=del]').onclick = async () => { await api.delete_memory(m.id); row.remove(); refresh(); };
+    list.appendChild(row);
+  }
+}
+function remindersHtml(d) {
+  const g = d.gtasks || [];
+  if (d.reminders_access !== 'allowed' && g.length) d = {...d, reminders_access: 'allowed', reminders: []};
+  d = {...d, reminders: [...(d.reminders || []), ...g]};
+  if (window.VRAZE_PHONE && d.reminders_access !== 'allowed') return '';
+  if (d.reminders_access === 'not_asked') return `<div class="games"><h2>Reminders</h2>
+    <div class="game"><div class="what">Show reminders that are due today here.</div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="remGrant">Allow Reminders access</button></div></div></div>`;
+  if (d.reminders_access !== 'allowed') return '';
+  const rows = (d.reminders || []).map(r => `<div class="day-rem ${r.overdue ? 'overdue' : ''}"><button class="rem-dot rem-check" title="Done — don't remind me again"
+      data-rsrc="${esc(r.source || 'apple')}" data-rid="${esc(r.id || '')}" data-rtitle="${esc(r.title)}"></button>
+    <span class="t">${esc(r.title)}${r.source && r.source !== 'apple' ? `<span class="src"> · ${esc(r.source)}</span>` : ''}</span><span class="meta">${r.overdue ? 'Overdue' : r.time || 'Today'}</span></div>`).join('');
+  return `<div class="games"><h2>Reminders due</h2>${rows || '<div class="game"><div class="what">Nothing due today.</div></div>'}</div>`;
+}
+function inboxHtml(d) {
+  if (!d.inbox) return '';
+  const rows = d.inbox.map(m => `<div class="day-rem"><i class="rem-dot mail"></i>
+    <span class="t"><b>${esc(m.from)}</b> — ${esc(m.subject)}</span><span class="meta">${esc(m.time)}</span></div>`).join('');
+  return `<div class="games"><h2>New email</h2>${rows || '<div class="game"><div class="what">No unread email from the last day.</div></div>'}
+    ${d.inbox.length ? '<div class="row" style="margin-top:10px"><button class="chip" id="mailAsk">Summarize my emails</button></div>' : ''}</div>`;
+}
+function bindReminderGrant() {
+  const m = $('#mailAsk'); if (m) m.onclick = () => { show('chat'); send('Summarize my emails'); };
+  const b = $('#remGrant'); if (!b) return;
+  b.onclick = async () => { b.disabled = true; b.textContent = 'Click Allow in the macOS prompt…';
+    await api.grant_app_access('Reminders'); loadDay(true); };
+}
+
+/* ---------- health ---------- */
+const FIX = {fulldisk: 'Allow', accessibility: 'Allow', screen_recording: 'Allow', google: 'Connect', brain: 'Set up',
+  ollama: 'Start', phone: 'Turn on', web: 'Turn on', lowpower: 'Battery settings', memory: 'Activity Monitor', disk: 'Storage'};
+async function renderHealth() {
+  let h; try { h = await api.health(); } catch (e) { return; }
+  const bad = h.filter(x => !x.ok), phone = !!window.VRAZE_PHONE;
+  h = [...bad, ...h.filter(x => x.ok)];  // what needs you first
+  const sum = $('#healthSum');
+  sum.className = 'health-sum' + (bad.length ? ' warn' : '');
+  sum.lastElementChild.textContent = bad.length ? `${bad.length} ${bad.length === 1 ? 'thing needs' : 'things need'} you` : 'Everything is working';
+  $('#healthList').innerHTML = h.map(x => `<div class="hrow ${x.ok ? 'ok hidden-ok' : ''}"><span class="dot"></span>
+    <span class="name">${esc(x.name)}</span><span class="detail">${esc(x.detail)}</span>
+    ${x.fix && !phone ? `<button class="btn ghost sm" data-fix="${x.fix}">${FIX[x.fix] || 'Fix'}</button>` : ''}</div>`).join('');
+  const more = $('#healthMore');
+  more.style.display = h.some(x => x.ok) ? '' : 'none';
+  more.onclick = () => { const l = $('#healthList'); l.classList.toggle('all'); more.textContent = l.classList.contains('all') ? 'Show less' : 'Show everything'; };
+}
+function buildSetNav() {
+  const nav = $('#setNav'); if (!nav || nav.dataset.built) return;
+  const secs = [...document.querySelectorAll('#view-settings .section[data-nav]')].filter(x => getComputedStyle(x).display !== 'none');
+  nav.innerHTML = secs.map(x => `<button data-goto="${x.id}">${esc(x.dataset.nav)}</button>`).join('');
+  nav.dataset.built = '1';
+  nav.onclick = e => { const b = e.target.closest('[data-goto]'); if (!b) return; const t = $('#' + b.dataset.goto);
+    t.scrollIntoView({behavior: 'smooth', block: 'start'}); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 900); };
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) {
+    nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.goto === en.target.id));
+    const on = nav.querySelector('.on'); if (on) nav.scrollTo({left: on.offsetLeft - 24, behavior: 'smooth'}); } }),
+    {root: document.querySelector('#view-settings .page') || null, rootMargin: '-15% 0px -70% 0px'});
+  secs.forEach(x => io.observe(x));
+}
+async function fixHealth(k) {
+  const scrollTo = id => $(id) && $(id).scrollIntoView({behavior: 'smooth', block: 'start'});
+  if (k === 'accessibility' || k === 'screen_recording') { await api.request_permission(k); }
+  else if (k === 'google') { show('connections'); return; }
+  else if (k === 'brain' || k === 'ollama') { if (k === 'ollama') await api.fix_health('ollama'); scrollTo('#secBrain'); }
+  else if (k === 'phone') scrollTo('#secPhone');
+  else if (k === 'web') scrollTo('#secWeb');
+  else await api.fix_health(k);
+  setTimeout(renderHealth, 1500);
+}
+/* ---------- automations ---------- */
+async function renderAutomations() {
+  if (window.VRAZE_PHONE) return;
+  let A; try { A = await api.automations_get(); } catch (e) { return; }
+  $('#autoList').innerHTML = A.items.length ? A.items.map(i => `<div class="hrow ${i.enabled ? 'ok' : ''}">
+      <span class="dot"></span><span class="name">${esc(i.name)}<div class="detail" style="text-align:left">${esc(i.when)}</div></span>
+      <button class="btn ghost sm" data-autotoggle="${i.id}" data-on="${i.enabled ? 0 : 1}">${i.enabled ? 'Pause' : 'Resume'}</button>
+      <button class="btn ghost sm" data-autodel="${i.id}">Delete</button></div>`).join('')
+    : '<div class="hint">No automations yet. Ask Vraze for one, or try “start my day” every morning.</div>';
+  const st = A.starters.filter(x => !x.on);
+  $('#autoStarters').innerHTML = st.length ? `<label class="f" style="margin-top:12px">Add in one click</label><div class="row" style="flex-wrap:wrap;gap:6px">` +
+    st.map(x => `<button class="chip" data-starter="${x.key}">+ ${esc(x.label)}</button>`).join('') + '</div>' : '';
+  $('#quietSel').value = A.quiet;
+  $('#autoSuggest').innerHTML = A.suggestions.length ? `<label class="f" style="margin-top:14px">Suggested from your habits</label>` +
+    A.suggestions.map(x => `<div class="hrow"><span class="name">“${esc(x.request)}”<div class="detail" style="text-align:left">You've asked this on ${x.days_seen} days, around ${esc(x.time)}</div></span>
+      <button class="btn sm" data-autosugg="${esc(x.request)}" data-time="${esc(x.time)}">Every day at ${esc(x.time)}</button></div>`).join('') : '';
+}
+
+/* ---------- learning ---------- */
+const TOOL_NAMES = {instant: 'Instant answers', web_search: 'Web search', email_digest: 'Email digest', calendar_events: 'Calendar',
+  sports_scores: 'Sports', phone_tap: 'Phone taps', phone_open_app: 'Open phone apps', duolingo_lesson: 'Duolingo'};
+async function renderLearning() {
+  if (window.VRAZE_PHONE) return;
+  let L; try { L = await api.learning_summary(); } catch (e) { return; }
+  if (!L.turns) { $('#learnBox').innerHTML = 'Nothing yet — Vraze starts learning from your next request.'; return; }
+  const pct = v => Math.round(v * 100) + '%';
+  $('#learnBox').innerHTML = `<div class="learn-grid">
+    <div><b>${L.turns}</b><span>requests</span></div><div><b>${pct(L.worked)}</b><span>worked (this week ${pct(L.week_worked)})</span></div>
+    <div><b>${L.thumbs_up} · ${L.thumbs_down}</b><span>👍 · 👎</span></div><div><b>${L.avg_secs}s</b><span>average answer</span></div></div>
+    <div class="learn-tools">${L.tools.slice(0, 8).map(t => `${esc(TOOL_NAMES[t.tool] || t.tool.replace(/_/g, ' '))}: ${t.uses}× · ${pct(t.success)} ok · ${(t.avg_ms / 1000).toFixed(1)}s`).join('<br>')}
+    ${L.weak.length ? `<br><b>Struggling with:</b> ${L.weak.map(esc).join(', ')} — Vraze now prefers other routes for these.` : ''}</div>
+    <div class="hint" style="margin-top:8px">Vraze uses this to pick the right tools for requests like past ones, repeat what worked, and avoid what didn't. 👍/👎 under any reply teaches it directly.</div>`;
+}
+
+/* ---------- reply reminders ---------- */
+async function renderReplyWatch() {
+  if (window.VRAZE_PHONE) return;
+  let w; try { w = await api.reply_watch_get(); } catch (e) { return; }
+  if (document.activeElement !== $('#rwPeople')) $('#rwPeople').value = w.people.join(', ');
+  document.querySelectorAll('input[name=rwAfter]').forEach(r => { r.checked = +r.value === w.after_minutes;
+    r.parentElement.classList.toggle('on', r.checked); });
+  $('#rwState').textContent = w.access === 'allowed' ? '' : '· needs Full Disk Access (see Vraze health)';
+}
+function saveReplyWatch(btn) {
+  const people = $('#rwPeople').value.split(',').map(x => x.trim()).filter(Boolean);
+  const after = +(document.querySelector('input[name=rwAfter]:checked') || {value: 30}).value;
+  api.reply_watch_set(people, after).then(() => { btn && flash(btn, 'Saved ✓'); renderReplyWatch(); });
+}
+
+/* ---------- your teams ---------- */
+async function loadGames() {
+  let g; try { g = await api.my_games(); } catch (e) { return; }
+  if (!g.teams.length) { $('#dayGames').innerHTML = ''; return; }
+  const rows = g.games.map(x => {
+    const [when, rest] = x.line.split(/: (.+)/s);
+    const [who, what] = (rest || '').split(' — ');
+    return `<div class="game"><div class="who">${esc(who || x.team)}${x.live ? '<span class="tag">Live</span>' : x.final ? '<span class="tag">Final</span>' : ''}</div>
+      <div class="what">${esc(when.replace(/^\w+ \d+ \w+, /, ''))} · ${esc(what || '')}</div></div>`;
+  }).join('');
+  $('#dayGames').innerHTML = `<div class="games"><h2>Your teams today</h2>${rows ||
+    `<div class="game"><div class="what">No games today for ${esc(g.teams.join(', '))}.</div></div>`}</div>`;
+}
+
+function show(view) {
+  document.querySelectorAll('nav [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('show', v.id === 'view-' + view));
+  if (view === 'memories') loadMemories();
+  if (view === 'tasks') loadTasks();
+  if (view === 'connections') renderConnections();
+  if (view === 'today') { loadDay(); loadGames(); }
+  if (view === 'settings') { setTimeout(buildSetNav, 50); checkBrain(); refresh(); renderHealth(); renderReplyWatch(); renderLearning(); renderAutomations(); if (!window.VRAZE_PHONE) { renderPhone(); renderTrusted(); } }
+}
+
+async function boot() {
+  api = window.pywebview.api;
+  if (window.VRAZE_PHONE) {
+    document.body.classList.add('phone');
+    if (!localStorage.getItem('vraze_token')) { showPairing(); return; }
+  }
+  document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+  setTimeout(() => renderConnections().catch(() => {}), 1500);
+  let lastWarm = Date.now();  // reload the model as you start typing if it went idle
+  $('#input').addEventListener('focus', () => { if (Date.now() - lastWarm > 4 * 60e3) { lastWarm = Date.now(); api.warm(); } });
+  renderChats().catch(() => {});
+  const input = $('#input');
+  $('#send').onclick = () => { if (busy) return stopEverything(); const t = input.value; input.value = ''; input.style.height = 'auto';
+    if (bgMode && files.length) { bgMode = false; $('#bgBtn').classList.remove('on'); toast('Files are answered here, not in the background'); }
+    if (bgMode) { bgMode = false; $('#bgBtn').classList.remove('on'); submitTask(t); } else send(t); };
+  $('#bgBtn').onclick = () => { bgMode = !bgMode; $('#bgBtn').classList.toggle('on', bgMode); input.focus(); };
+  $('#taskAdd').onclick = () => { const v = $('#taskInput').value; $('#taskInput').value = ''; submitTask(v); };
+  $('#taskInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#taskAdd').click(); });
+  $('#briefNow').onclick = async () => { await api.brief_now(); loadTasks(); };
+  $('#taskClear').onclick = async () => { await api.clear_tasks(); loadTasks(); };
+  $('#briefEnabled').onchange = e => saveSettings({brief_enabled: e.target.checked});
+  $('#briefTime').onchange = e => { if (/^\d{1,2}:\d{2}$/.test(e.target.value)) saveSettings({brief_time: e.target.value.padStart(5, '0')}); };
+  $('#awayMin').onchange = e => { const n = Number(e.target.value); if (n >= 1) saveSettings({away_minutes: n}); };
+  $('#attachBtn').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+  $('#files').onclick = e => { const b = e.target.closest('[data-unfile]'); if (b) { files.splice(+b.dataset.unfile, 1); renderFiles(); } };
+  input.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
+  const box = document.querySelector('.composer .box');
+  document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); box.classList.add('drop'); } });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('drop'); });
+  document.addEventListener('drop', e => { if (e.dataTransfer?.files.length) { e.preventDefault(); box.classList.remove('drop'); addFiles(e.dataTransfer.files); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!busy) $('#send').click(); } });
+  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; if (!busy) $('#send').disabled = !input.value.trim() && !files.length; });
+  $('#newChatM').onclick = () => $('#newChat').click();
+  document.addEventListener('click', e => {
+    const del = e.target.closest('[data-delchat]');
+    if (del) { e.stopPropagation(); modal({title: 'Delete this chat?', body: 'It will be removed from this Mac. What Vraze learned about you stays in Memory.', yes: 'Delete'})
+      .then(ok => ok && api.delete_chat(del.dataset.delchat).then(r => { if (!r.current) { logEl().innerHTML = ''; welcome(); } renderChats(); })); return; }
+    const ch = e.target.closest('[data-chat]'); if (ch) { openChat(ch.dataset.chat); return; }
+    const ut = e.target.closest('[data-untrust]'); if (ut) { api.untrust(ut.dataset.untrust).then(renderTrusted); return; }
+    const t = e.target.closest('[data-try]'); if (t) tryIt(t.dataset.try);
+    const cn = e.target.closest('[data-conn]'); if (cn) connectService(cn.dataset.conn);
+    const rc = e.target.closest('[data-rid]');
+    if (rc && rc.dataset.rid) {
+      const row = rc.closest('.day-rem'); row.classList.add('done');
+      api.complete_reminder(rc.dataset.rsrc, rc.dataset.rid, rc.dataset.rtitle).then(r => {
+        if (!r.ok) { row.classList.remove('done'); toast('Couldn’t complete that — ' + (r.error || 'try again')); return; }
+        toast(rc.dataset.rtitle.startsWith('Reply to ') ? 'Done — Vraze won’t bring this conversation up again unless they write.' : 'Done');
+        setTimeout(() => { row.remove(); }, 900);
+      });
+      return;
+    }
+    const fx = e.target.closest('[data-fix]'); if (fx) { fixHealth(fx.dataset.fix); return; }
+    const at = e.target.closest('[data-autotoggle]'); if (at) { api.automation_toggle(at.dataset.autotoggle, at.dataset.on === '1').then(renderAutomations); return; }
+    const ad = e.target.closest('[data-autodel]'); if (ad) { modal({title: 'Delete this automation?', yes: 'Delete'}).then(ok => ok && api.automation_delete(ad.dataset.autodel).then(renderAutomations)); return; }
+    const sk = e.target.closest('[data-starter]'); if (sk) { api.automation_starter(sk.dataset.starter).then(() => { toast('Automation added'); renderAutomations(); }); return; }
+    const as = e.target.closest('[data-autosugg]'); if (as) { api.automation_from_suggestion(as.dataset.autosugg, as.dataset.time).then(() => { toast('Automation added'); renderAutomations(); }); return; }
+    const ro = e.target.closest('[data-reopen]'); if (ro) api.reopen_signin(ro.dataset.reopen);
+    const cl = e.target.closest('[data-copylink]');
+    if (cl) api.copy_signin_link().then(ok => toast(ok ? 'Sign-in link copied — paste it into any browser on this Mac' : 'No sign-in is waiting'));
+    const dc = e.target.closest('[data-disc]');
+    if (dc) modal({title: 'Disconnect?', body: 'Vraze will stop using this service and forget its sign-in.', yes: 'Disconnect'})
+      .then(ok => ok && api.disconnect_service(dc.dataset.disc).then(renderConnections));
+  });
+  $('#vbOpen').onclick = async () => { const r = await api.open_vraze_browser(); if (!r.ok) modal({title: 'Vraze Browser', body: r.error, no: ''}); renderConnections(); };
+  $('#vbClose').onclick = async () => { await api.close_vraze_browser(); renderConnections(); };
+  $('#addCustom').onclick = addCustom;
+  $('#grantApps').onclick = async () => {
+    const b = $('#grantApps'); b.disabled = true; b.textContent = 'Click OK on each macOS dialog…';
+    const res = await api.grant_app_access(null);
+    $('#appAccess').innerHTML = res.map(r => `<span class="chip trusted" title="${esc(r.note)}">${r.ok ? '✓' : '✕'} ${esc(r.app)}</span>`).join('');
+    b.disabled = false; b.textContent = res.every(r => r.ok) ? 'All apps allowed ✓' : 'Ask again';
+    if (res.some(r => !r.ok)) toast('Some apps need switching on in Privacy & Security → Automation');
+  };
+  $('#dayRefresh').onclick = () => { loadDay(true); loadGames(); };
+  $('#dayAsk').onclick = () => tryIt('Look at my schedule for today and help me plan the gaps.');
+  $('#phoneOn').onchange = async e => renderPhone(await api.phone_enable(e.target.checked));
+  $('#awayBtn').onclick = async () => { await api.get_tailscale(); setTimeout(() => renderPhone(), 4000); };
+  $('#phoneNewCode').onclick = async () => { if (await modal({title: 'Make a new pairing code?', body: 'Phones paired with the old code will need the new one.', yes: 'New code'})) renderPhone(await api.phone_new_code()); };
+  $('#newChat').onclick = async () => { await api.new_chat(); await refresh(); logEl().innerHTML = ''; welcome(); setOnboarding(false); show('chat'); renderChats(); };
+  $('#onboard').onclick = async () => {
+    show('chat'); logEl().innerHTML = ''; startWorking('Starting…');
+    try { const r = await call('start_onboarding', state.onboarding_left === 0); stopWorking(); add('vraze', r.reply); setOnboarding(r.onboarding); }
+    finally { stopWorking(); refresh(); } };
+  $('#pauseOnboard').onclick = async () => { await api.pause_onboarding(); setOnboarding(false); add('vraze', 'Paused. Pick up any time from “Get to know me”.'); refresh(); };
+  $('#controlStop').onclick = stopEverything; $('#voiceStop').onclick = stopEverything;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') stopEverything(); });
+  $('#mic').onclick = () => voiceMode === 'listening' ? api.voice_stop() : listenOnce();
+  $('#talkBtn').onclick = () => { if (talkMode) stopEverything(); else { talkMode = true; listenOnce(); } };
+  $('#quietSel').onchange = () => saveSettings({quiet_hours: $('#quietSel').value});
+  $('#forgetLearning').onclick = () => modal({title: 'Forget what Vraze learned?', body: 'Its record of past requests and how they went is deleted. Your memories and chats stay.', yes: 'Forget'})
+    .then(ok => ok && api.forget_learning().then(renderLearning));
+  $('#saveRw').onclick = () => saveReplyWatch($('#saveRw'));
+  $('#rwPeople').onkeydown = e => { if (e.key === 'Enter') $('#saveRw').click(); };
+  document.querySelectorAll('input[name=rwAfter]').forEach(r => r.onchange = () => {
+    document.querySelectorAll('input[name=rwAfter]').forEach(x => x.parentElement.classList.toggle('on', x.checked));
+    saveReplyWatch(); });
+  document.querySelectorAll('input[name=persona]').forEach(r => r.onchange = () => {
+    document.querySelectorAll('input[name=persona]').forEach(x => x.parentElement.classList.toggle('on', x.checked));
+    saveSettings({personality: r.value}); toast('Personality: ' + r.value); });
+  $('#saveCity').onclick = () => saveSettings({home_city: $('#homeCity').value.trim()}, $('#saveCity'));
+  $('#homeCity').onkeydown = e => { if (e.key === 'Enter') $('#saveCity').click(); };
+  $('#saveTeams').onclick = () => {
+    const t = $('#teams').value.split(',').map(x => x.trim()).filter(Boolean);
+    saveSettings({teams: t}, $('#saveTeams')); loadGames();
+  };
+  $('#teams').onkeydown = e => { if (e.key === 'Enter') $('#saveTeams').click(); };
+  $('#saveName').onclick = () => {
+    const n = $('#userName').value.trim();
+    if (!n) { $('#userName').focus(); return flash($('#saveName'), 'Enter a name', true); }
+    saveSettings({user_name: n}, $('#saveName'));
+  };
+  $('#userName').onkeydown = e => { if (e.key === 'Enter') $('#saveName').click(); };
+  $('#anthropicKey').onkeydown = e => { if (e.key === 'Enter') $('#saveKey').click(); };
+  $('#braveKey').onkeydown = e => { if (e.key === 'Enter') $('#saveBrave').click(); };
+  $('#geminiKey').onkeydown = e => { if (e.key === 'Enter') $('#saveGemini').click(); };
+  document.querySelectorAll('input[name=theme]').forEach(r => r.onchange = () => saveSettings({theme: r.value}));
+  document.querySelectorAll('input[name=brain]').forEach(r => r.onchange = () => saveSettings({brain: r.value}));
+  $('#localModel').onchange = e => saveSettings({local_model: e.target.value});
+  $('#webSearch').onchange = e => saveSettings({web_search: e.target.checked});
+  $('#speakReplies').onchange = e => saveSettings({speak_replies: e.target.checked});
+  $('#smartBrain').onchange = e => saveSettings({smart_brain: e.target.checked});
+  $('#textCommands').onchange = e => saveSettings({text_commands: e.target.checked});
+  $('#awayTexts').onchange = e => saveSettings({away_texts: e.target.checked});
+  $('#awayTest').onclick = async () => { const r = await api.away_test(); toast(r.ok ? 'Sent — check Messages' : 'Couldn’t send (is Messages signed in?)'); };
+  $('#voiceSel').onchange = e => saveSettings({voice: e.target.value});
+  $('#voiceSpeed').oninput = e => $('#speedVal').textContent = '· ' + Number(e.target.value).toFixed(2) + '×';
+  $('#voiceSpeed').onchange = e => saveSettings({voice_speed: Number(e.target.value)});
+  $('#testVoice').onclick = async () => { $('#testVoice').disabled = true; await api.speak(`Hi ${state.settings.user_name || 'there'}, I'm Vraze. This is how I sound.`); $('#testVoice').disabled = false; };
+  $('#saveKey').onclick = () => saveSecret('anthropic_api_key', '#anthropicKey', $('#saveKey'));
+  $('#saveBrave').onclick = () => saveSecret('brave_api_key', '#braveKey', $('#saveBrave'));
+  $('#saveGemini').onclick = () => saveSecret('gemini_api_key', '#geminiKey', $('#saveGemini'));
+  $('#grantAx').onclick = async () => { await api.request_permission('accessibility'); setTimeout(refresh, 1500); };
+  $('#grantScreen').onclick = async () => { await api.request_permission('screen'); setTimeout(refresh, 1500); };
+  let t; $('#memSearch').oninput = () => { clearTimeout(t); t = setTimeout(loadMemories, 250); };
+  window.addEventListener('focus', () => refresh());  // permissions may have changed in System Settings
+
+  await refresh(); setBusy(false);
+  api.warm();
+  const ok = await checkBrain();
+  if (!state.settings.user_name || !ok) show('settings'); else welcome();
+  input.focus();
+}
+if (window.pywebview && window.pywebview.api) boot(); else window.addEventListener('pywebviewready', boot);
+</script>
+</body>
+</html>
